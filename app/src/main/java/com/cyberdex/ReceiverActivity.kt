@@ -12,9 +12,7 @@ import android.graphics.Color
 import android.media.MediaCodec
 import android.media.MediaFormat
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.SecureRandom
@@ -23,38 +21,81 @@ import kotlin.concurrent.thread
 
 class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var status: TextView
-    private lateinit var surfaceView: SurfaceView
     @Volatile private var running = true
     @Volatile private var server: ServerSocket? = null
     @Volatile private var client: Socket? = null
-    private var decoder: MediaCodec? = null
+    @Volatile private var decoder: MediaCodec? = null
     private val pairingPin = "%06d".format(SecureRandom().nextInt(1_000_000))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.statusBarColor = Color.BLACK; window.navigationBarColor = Color.BLACK
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(16,16,16,16); setBackgroundColor(Color.BLACK)
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 12, 12, 12)
+            setBackgroundColor(Color.rgb(5, 8, 12))
         }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(12, 12, 12, 12)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(15, 23, 32))
+                cornerRadius = 18f
+                setStroke(1, Color.rgb(0, 110, 145))
+            }
+        }
+        card.addView(TextView(this).apply {
+            text = "cyberDEX  /  RECEPTOR"
+            textSize = 17f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        })
+        card.addView(TextView(this).apply {
+            text = "CÓDIGO DE PAREAMENTO"
+            textSize = 10f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(0, 8, 0, 2)
+        })
+        card.addView(TextView(this).apply {
+            text = pairingPin
+            textSize = 28f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(Color.rgb(0, 207, 255))
+            gravity = Gravity.CENTER
+        })
         status = TextView(this).apply {
-            text = "cyberDEX • RECEPTOR\nCódigo: $pairingPin\nPreparando…"; textSize = 16f
-            gravity = Gravity.CENTER; setTextColor(Color.rgb(0,207,255))
+            text = "Iniciando servidor local…"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 8, 0, 0)
         }
-        root.addView(status, LinearLayout.LayoutParams(-1,76))
-        surfaceView = SurfaceView(this)
-        root.addView(surfaceView, LinearLayout.LayoutParams(-1,0,1f))
+        card.addView(status)
+        root.addView(card, LinearLayout.LayoutParams(-1, -2))
+        val video = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+        }
+        val surface = SurfaceView(this)
+        video.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        root.addView(video, LinearLayout.LayoutParams(-1, 0, 1f).apply {
+            topMargin = 10
+            bottomMargin = 10
+        })
         root.addView(Button(this).apply {
-            text = "Parar receptor"; isAllCaps = false
+            text = "Parar receptor"
+            isAllCaps = false
             setOnClickListener { stopReceiver(); finish() }
-        }, LinearLayout.LayoutParams(-1,48))
+        }, LinearLayout.LayoutParams(-1, 48))
         setContentView(root)
-        surfaceView.holder.addCallback(this)
+        surface.holder.addCallback(this)
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        status.text = "Aguardando transmissor…\nIP: ${localIp()}  •  Porta: 5000\nCódigo: $pairingPin"
+        runOnUiThread { status.text = "Aguardando transmissor • IP: ${localIp()} • Porta 5000" }
         thread(name = "cyberdex-server") { listen(holder.surface) }
     }
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
@@ -63,46 +104,63 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun localIp(): String {
         return try {
             val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
+            val candidates = mutableListOf<String>()
             while (interfaces.hasMoreElements()) {
                 val net = interfaces.nextElement()
-                if (net.name.startsWith("wlan") || net.name.startsWith("wifi") || net.name.startsWith("ap")) {
-                    val addresses = net.inetAddresses
-                    while (addresses.hasMoreElements()) {
-                        val a = addresses.nextElement()
-                        if (!a.isLoopbackAddress && a is java.net.Inet4Address) return a.hostAddress ?: "?"
+                val addresses = net.inetAddresses
+                while (addresses.hasMoreElements()) {
+                    val a = addresses.nextElement()
+                    if (!a.isLoopbackAddress && a is java.net.Inet4Address && !a.hostAddress.orEmpty().startsWith("169.254.")) {
+                        candidates.add(a.hostAddress ?: "")
                     }
                 }
             }
-            "Verifique o Wi-Fi"
-        } catch (_: Exception) { "Verifique o Wi-Fi" }
+            candidates.firstOrNull { it.startsWith("192.168.") || it.startsWith("10.") || it.startsWith("172.") }
+                ?: candidates.firstOrNull() ?: "Wi-Fi não conectado"
+        } catch (_: Exception) { "Wi-Fi não conectado" }
     }
 
     private fun listen(surface: Surface) {
         try {
             val s = ServerSocket(5000)
+            s.reuseAddress = true
             server = s
+            runOnUiThread { status.text = "Servidor ativo • ${localIp()}:5000 • aguardando conexão" }
             val socket = s.accept()
+            if (!running) { socket.close(); return }
             client = socket
             socket.tcpNoDelay = true
+            socket.keepAlive = true
+            socket.soTimeout = 12_000
             val input = DataInputStream(socket.getInputStream())
-            val output = DataOutputStream(socket.getOutputStream())
-            if (input.readInt() != SenderService.MAGIC) throw IllegalStateException("Protocolo incompatível")
+            val output = java.io.DataOutputStream(socket.getOutputStream())
+            if (input.readInt() != SenderService.MAGIC) throw IllegalStateException("Protocolo inválido")
             val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-            output.write(salt); output.flush()
+            output.write(salt)
+            output.flush()
             val key = StreamCrypto.deriveKey(pairingPin, salt)
-            val proof = ByteArray(32); input.readFully(proof)
+            val proof = ByteArray(32)
+            input.readFully(proof)
             val authenticated = StreamCrypto.proofMatches(key, proof)
-            output.writeInt(if (authenticated) 1 else 0); output.flush()
+            output.writeInt(if (authenticated) 1 else 0)
+            output.flush()
             if (!authenticated) throw SecurityException("Código de pareamento incorreto")
-            val noncePrefix = ByteArray(4); input.readFully(noncePrefix)
+            val noncePrefix = ByteArray(4)
+            input.readFully(noncePrefix)
+            socket.soTimeout = 0
             var expectedCounter = 0L
+            runOnUiThread { status.text = "Pareado • recebendo vídeo criptografado…" }
             val header = readEncrypted(input, key, noncePrefix, expectedCounter++)
             val headerIn = DataInputStream(ByteArrayInputStream(header))
             val width = headerIn.readInt()
             val height = headerIn.readInt()
-            val csd0 = ByteArray(headerIn.readInt().also { require(it in 1..65536) })
+            require(width in 2..4096 && height in 2..4096) { "Resolução de vídeo inválida" }
+            val csd0Size = headerIn.readInt()
+            require(csd0Size in 1..65536) { "Cabeçalho H.264 inválido" }
+            val csd0 = ByteArray(csd0Size)
             headerIn.readFully(csd0)
             val csd1Size = headerIn.readInt()
+            require(csd1Size in 0..65536) { "Cabeçalho H.264 inválido" }
             val csd1 = if (csd1Size > 0) ByteArray(csd1Size).also { headerIn.readFully(it) } else null
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
             format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd0))
@@ -111,7 +169,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             decoder = codec
             codec.configure(format, surface, null, 0)
             codec.start()
-            runOnUiThread { status.text = "Pareado • vídeo criptografado\n${width}×${height}" }
+            runOnUiThread { status.text = "ESPELHANDO • ${width}×${height}" }
             val info = MediaCodec.BufferInfo()
             while (running) {
                 val packet = readEncrypted(input, key, noncePrefix, expectedCounter++)
@@ -119,25 +177,29 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 val pts = frameIn.readLong()
                 val flags = frameIn.readInt()
                 val size = frameIn.readInt()
-                if (size !in 1..8_000_000) throw IllegalStateException("Quadro inválido")
-                val bytes = ByteArray(size); frameIn.readFully(bytes)
-                val index = codec.dequeueInputBuffer(50_000)
+                if (size !in 1..8_000_000) throw IllegalStateException("Quadro de vídeo inválido")
+                val bytes = ByteArray(size)
+                frameIn.readFully(bytes)
+                val index = codec.dequeueInputBuffer(100_000)
                 if (index >= 0) {
-                    val buffer = codec.getInputBuffer(index) ?: continue
+                    val buffer = codec.getInputBuffer(index) ?: throw IllegalStateException("Buffer de vídeo indisponível")
                     buffer.clear()
-                    if (size <= buffer.remaining()) {
-                        buffer.put(bytes)
-                        codec.queueInputBuffer(index, 0, size, pts, flags)
-                    } else codec.queueInputBuffer(index, 0, 0, pts, 0)
+                    if (size > buffer.remaining()) throw IllegalStateException("Quadro maior que o buffer do decodificador")
+                    buffer.put(bytes)
+                    codec.queueInputBuffer(index, 0, size, pts, flags)
+                } else {
+                    runOnUiThread { status.text = "Decodificador ocupado • reduzindo quadros" }
                 }
-                var out = codec.dequeueOutputBuffer(info, 0)
-                while (out >= 0) {
-                    codec.releaseOutputBuffer(out, true)
-                    out = codec.dequeueOutputBuffer(info, 0)
+                var outIndex = codec.dequeueOutputBuffer(info, 0)
+                while (outIndex >= 0) {
+                    codec.releaseOutputBuffer(outIndex, true)
+                    outIndex = codec.dequeueOutputBuffer(info, 0)
                 }
             }
         } catch (e: Exception) {
-            if (running) runOnUiThread { status.text = "Falha: ${e.message ?: "conexão encerrada"}\nCódigo: $pairingPin" }
+            if (running) runOnUiThread {
+                status.text = "Falha: ${e.message ?: e.javaClass.simpleName} • Código: $pairingPin"
+            }
         } finally {
             try { decoder?.stop() } catch (_: Exception) {}
             try { decoder?.release() } catch (_: Exception) {}
@@ -151,8 +213,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val size = input.readInt()
         if (size !in 16..8_100_000) throw IllegalStateException("Pacote criptografado inválido")
         val counter = input.readLong()
-        if (counter != expected) throw SecurityException("Sequência inválida")
-        val encrypted = ByteArray(size); input.readFully(encrypted)
+        if (counter != expected) throw SecurityException("Sequência criptografada inválida")
+        val encrypted = ByteArray(size)
+        input.readFully(encrypted)
         return StreamCrypto.decrypt(key, prefix, counter, encrypted)
     }
 
