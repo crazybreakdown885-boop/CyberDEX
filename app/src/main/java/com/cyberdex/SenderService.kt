@@ -16,10 +16,13 @@ import android.os.Build
 import android.os.IBinder
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.security.SecureRandom
+import javax.crypto.SecretKey
 import kotlin.concurrent.thread
 
 class SenderService : Service() {
@@ -27,6 +30,7 @@ class SenderService : Service() {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_DATA = "projection_data"
         const val EXTRA_HOST = "receiver_host"
+        const val EXTRA_PIN = "pairing_pin"
         const val MAGIC = 0x43584458
         private const val PORT = 5000
         private const val CHANNEL = "cyberdex_stream"
@@ -40,8 +44,8 @@ class SenderService : Service() {
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= 26) {
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "cyberDEX", NotificationManager.IMPORTANCE_LOW))
+            getSystemService(NotificationManager::class.java)
+                .createNotificationChannel(NotificationChannel(CHANNEL, "cyberDEX", NotificationManager.IMPORTANCE_LOW))
         }
     }
 
@@ -55,8 +59,9 @@ class SenderService : Service() {
             intent?.getParcelableExtra(EXTRA_DATA)
         }
         val host = intent?.getStringExtra(EXTRA_HOST) ?: ""
-        if (data == null || host.isBlank()) { stopSelf(); return START_NOT_STICKY }
-        thread(name = "cyberdex-encoder") { stream(resultCode, data, host) }
+        val pin = intent?.getStringExtra(EXTRA_PIN) ?: ""
+        if (data == null || host.isBlank() || pin.length != 6) { stopSelf(); return START_NOT_STICKY }
+        thread(name = "cyberdex-encoder") { stream(resultCode, data, host, pin) }
         return START_NOT_STICKY
     }
 
@@ -66,7 +71,12 @@ class SenderService : Service() {
             .setSmallIcon(android.R.drawable.presence_video_online).setOngoing(true).build()
     }
 
-    private fun stream(resultCode: Int, data: Intent, host: String) {
+    private fun writeEncrypted(out: DataOutputStream, key: SecretKey, prefix: ByteArray, counter: Long, clear: ByteArray) {
+        val encrypted = StreamCrypto.encrypt(key, prefix, counter, clear)
+        out.writeInt(encrypted.size); out.writeLong(counter); out.write(encrypted); out.flush()
+    }
+
+    private fun stream(resultCode: Int, data: Intent, host: String, pin: String) {
         try {
             val s = Socket()
             socket = s
@@ -75,7 +85,13 @@ class SenderService : Service() {
             val out = DataOutputStream(s.getOutputStream())
             val input = DataInputStream(s.getInputStream())
             out.writeInt(MAGIC); out.flush()
-            if (input.readInt() != MAGIC) throw IllegalStateException("Receptor incompatível")
+            val salt = ByteArray(16); input.readFully(salt)
+            val key = StreamCrypto.deriveKey(pin, salt)
+            out.write(StreamCrypto.proof(key)); out.flush()
+            if (input.readInt() != 1) throw SecurityException("Código de pareamento incorreto")
+            val noncePrefix = ByteArray(4).also { SecureRandom().nextBytes(it) }
+            out.write(noncePrefix); out.flush()
+            var counter = 0L
 
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, data)
@@ -109,19 +125,31 @@ class SenderService : Service() {
                     val csd1 = outputFormat.getByteBuffer("csd-1")
                     val a = ByteArray(csd0.remaining()); csd0.get(a)
                     val b = if (csd1 != null) ByteArray(csd1.remaining()).also { csd1.get(it) } else ByteArray(0)
-                    out.writeInt(width); out.writeInt(height)
-                    out.writeInt(a.size); out.write(a)
-                    out.writeInt(b.size); if (b.isNotEmpty()) out.write(b)
-                    out.flush()
+                    val headerBytes = ByteArrayOutputStream().also { bytes ->
+                        DataOutputStream(bytes).use { h ->
+                            h.writeInt(width); h.writeInt(height)
+                            h.writeInt(a.size); h.write(a)
+                            h.writeInt(b.size); if (b.isNotEmpty()) h.write(b)
+                        }
+                    }.toByteArray()
+                    writeEncrypted(out, key, noncePrefix, counter++, headerBytes)
                     headerSent = true
                     updateNotification("Transmitindo • ${width}×${height}")
                 } else if (index >= 0) {
                     val buffer = codec.getOutputBuffer(index)
-                    if (buffer != null && info.size > 0 && headerSent && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                    if (buffer != null && info.size > 0 && headerSent &&
+                        (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                         val bytes = ByteArray(info.size)
                         buffer.position(info.offset); buffer.limit(info.offset + info.size); buffer.get(bytes)
-                        out.writeInt(bytes.size); out.writeLong(info.presentationTimeUs)
-                        out.writeInt(info.flags); out.write(bytes); out.flush()
+                        val frameBytes = ByteArrayOutputStream().also { packet ->
+                            DataOutputStream(packet).use { frame ->
+                                frame.writeLong(info.presentationTimeUs)
+                                frame.writeInt(info.flags)
+                                frame.writeInt(bytes.size)
+                                frame.write(bytes)
+                            }
+                        }.toByteArray()
+                        writeEncrypted(out, key, noncePrefix, counter++, frameBytes)
                     }
                     codec.releaseOutputBuffer(index, false)
                 }
@@ -134,8 +162,7 @@ class SenderService : Service() {
     }
 
     private fun updateNotification(text: String) {
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(7, notification(text))
+        getSystemService(NotificationManager::class.java).notify(7, notification(text))
     }
     private fun stopStreaming() {
         running = false
