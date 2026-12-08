@@ -18,3 +18,9 @@ O RNDIS depende do suporte do kernel/ROM, da função tethering USB e dos papéi
 
 ## Limitação
 EOF significa que o outro lado fechou o socket ou a conexão caiu. O receptor agora trata isso como fim de sessão e aguarda reconexão, mas a causa física (cabo, Wi-Fi, encerramento do serviço ou falha do encoder) ainda precisa ser diagnosticada no aparelho se continuar acontecendo. Áudio ainda não está implementado.
+
+## 0.9.2 — Surface lifecycle
+
+- O servidor TCP do receptor não é mais encerrado quando a `SurfaceView` é destruída/recriada.
+- A sessão ativa é fechada durante a recriação da superfície; o listener permanece disponível para reconexão.
+- O APK desta revisão depende da validação do workflow Android e de teste real entre os aparelhos.
