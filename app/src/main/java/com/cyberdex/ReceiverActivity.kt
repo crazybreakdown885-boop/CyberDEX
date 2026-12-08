@@ -292,9 +292,6 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         if (csd1 != null) format.setByteBuffer("csd-1", java.nio.ByteBuffer.wrap(csd1))
         val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         decoder = codec
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            try { format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1) } catch (_: Exception) {}
-        }
         try {
             codec.configure(format, surface, null, 0)
         } catch (first: Exception) {

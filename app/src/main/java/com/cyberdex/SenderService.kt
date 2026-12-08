@@ -143,9 +143,6 @@ class SenderService : Service() {
             format.setInteger(MediaFormat.KEY_BIT_RATE, targetBitrate)
             format.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-            if (Build.VERSION.SDK_INT >= 30) {
-                try { format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1) } catch (_: Exception) {}
-            }
             val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC); encoder = codec
             try {
                 codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -158,6 +155,11 @@ class SenderService : Service() {
                 codec.configure(fallback, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             }
             val surface = codec.createInputSurface(); codec.start()
+            try {
+                codec.setParameters(Bundle().apply {
+                    putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0)
+                })
+            } catch (_: Exception) {}
             virtualDisplay = projection?.createVirtualDisplay("cyberDEX", width, height, metrics.densityDpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)
                 ?: throw IllegalStateException("Não foi possível criar a tela virtual")
