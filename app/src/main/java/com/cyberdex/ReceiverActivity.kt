@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.view.Gravity
@@ -437,7 +439,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 buffer.clear()
                 if (size > buffer.remaining()) throw IllegalStateException("Quadro excede o buffer do decoder")
                 buffer.put(bytes)
-                codec.queueInputBuffer(index, 0, size, pts, frameFlags and MediaCodec.BUFFER_FLAG_PARTIAL_FRAME)
+                codec.queueInputBuffer(index, 0, size, pts, 0)
             }
             var outIndex = codec.dequeueOutputBuffer(info, 10_000)
             while (outIndex >= 0) {

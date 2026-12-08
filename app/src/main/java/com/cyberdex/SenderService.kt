@@ -210,7 +210,7 @@ class SenderService : Service() {
                             accessUnit.reset()
                             val frame = ByteArrayOutputStream().also { packet ->
                                 DataOutputStream(packet).use { d ->
-                                    d.writeLong(accessUnitPts); d.writeInt(accessUnitFlags); d.writeInt(completeFrame.size); d.write(completeFrame)
+                                    d.writeLong(accessUnitPts); d.writeInt(accessUnitFlags and MediaCodec.BUFFER_FLAG_PARTIAL_FRAME.inv()); d.writeInt(completeFrame.size); d.write(completeFrame)
                                 }
                             }.toByteArray()
                             val before = SystemClock.elapsedRealtime()
