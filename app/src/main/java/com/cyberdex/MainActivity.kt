@@ -36,7 +36,7 @@ class MainActivity : Activity() {
             }
         }
         root.addView(brand)
-        root.addView(label("WIRELESS  •  USB DISPLAY", 11f, Color.GRAY))
+        root.addView(label("ESPELHAMENTO LOCAL • WI-FI", 11f, Color.GRAY))
         val spacer = View(this); root.addView(spacer, LinearLayout.LayoutParams(1,24))
         root.addView(button("Transmitir tela").apply {
             setOnClickListener {
@@ -44,10 +44,10 @@ class MainActivity : Activity() {
                 startActivityForResult(manager.createScreenCaptureIntent(), 71)
             }
         }, LinearLayout.LayoutParams(-1,56))
-        val receiver = button("Receber transmissão")
-        receiver.setOnClickListener { startActivity(Intent(this, ReceiverActivity::class.java)) }
-        root.addView(receiver, LinearLayout.LayoutParams(-1,56).apply { topMargin = 12 })
-        root.addView(label("Android 5.0+  •  Conexão local", 12f, Color.GRAY).apply {
+        root.addView(button("Receber transmissão").apply {
+            setOnClickListener { startActivity(Intent(this@MainActivity, ReceiverActivity::class.java)) }
+        }, LinearLayout.LayoutParams(-1,56).apply { topMargin = 12 })
+        root.addView(label("Os dois aparelhos devem estar na mesma rede Wi-Fi", 12f, Color.GRAY).apply {
             setPadding(0,24,0,0)
         })
         setContentView(root)
@@ -55,7 +55,32 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 71 && resultCode == RESULT_OK && data != null) {
-            Toast.makeText(this, "Permissão concedida. Próxima etapa: conectar ao receptor.", Toast.LENGTH_LONG).show()
+            val ip = EditText(this).apply {
+                hint = "IP do aparelho receptor"; setSingleLine(true)
+                setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            }
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(32,16,32,0)
+                addView(TextView(this@MainActivity).apply { text = "Digite o IP mostrado no receptor"; setTextColor(Color.WHITE) })
+                addView(ip)
+            }
+            android.app.AlertDialog.Builder(this).setTitle("Conectar ao receptor")
+                .setView(box)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Transmitir") { _, _ ->
+                    val host = ip.text.toString().trim()
+                    if (host.isBlank()) {
+                        Toast.makeText(this, "Informe o IP do receptor.", Toast.LENGTH_LONG).show()
+                    } else {
+                        val service = Intent(this, SenderService::class.java).apply {
+                            putExtra(SenderService.EXTRA_RESULT_CODE, resultCode)
+                            putExtra(SenderService.EXTRA_DATA, data)
+                            putExtra(SenderService.EXTRA_HOST, host)
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
+                        Toast.makeText(this, "Iniciando transmissão para $host", Toast.LENGTH_LONG).show()
+                    }
+                }.show()
         }
     }
 }
