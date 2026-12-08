@@ -90,26 +90,31 @@ class SenderService : Service() {
     private fun stream(resultCode: Int, data: Intent, host: String, pin: String, targetBitrate: Int, maxWidth: Int, fps: Int) {
         try {
             updateNotification("Conectando em $host:$PORT")
-            val s = Socket(); socket = s; s.tcpNoDelay = true; s.keepAlive = true
-            s.sendBufferSize = 256 * 1024; s.receiveBufferSize = 256 * 1024
-            var connectedSocket = false
+            var activeSocket: Socket? = null
             var lastConnectError: Exception? = null
             for (attempt in 1..5) {
+                val candidate = Socket()
                 try {
+                    candidate.tcpNoDelay = true
+                    candidate.keepAlive = true
+                    candidate.sendBufferSize = 256 * 1024
+                    candidate.receiveBufferSize = 256 * 1024
                     updateNotification("Conectando ao receptor • tentativa $attempt/5")
-                    s.connect(InetSocketAddress(host, PORT), 5000)
-                    connectedSocket = true
+                    candidate.connect(InetSocketAddress(host, PORT), 5000)
+                    activeSocket = candidate
+                    socket = candidate
                     break
                 } catch (e: Exception) {
                     lastConnectError = e
-                    try { s.close() } catch (_: Exception) {}
-                    if (attempt < 5) { Thread.sleep(900); val retry = Socket(); retry.tcpNoDelay = true; retry.keepAlive = true; retry.sendBufferSize = 256 * 1024; retry.receiveBufferSize = 256 * 1024; socket = retry; if (attempt == 4) { retry.connect(InetSocketAddress(host, PORT), 5000); connectedSocket = true } }
+                    try { candidate.close() } catch (_: Exception) {}
+                    if (attempt < 5) Thread.sleep(900)
                 }
             }
-            val activeSocket = socket ?: throw IllegalStateException("Socket indisponível")
-            if (!connectedSocket) throw java.io.IOException("Não conectou em $host:$PORT: ${lastConnectError?.message ?: "sem resposta"}")
-            activeSocket.soTimeout = 20000
-            val out = DataOutputStream(activeSocket.getOutputStream()); val input = DataInputStream(activeSocket.getInputStream())
+            val connected = activeSocket ?: throw java.io.IOException(
+                "Não conectou em $host:$PORT: ${lastConnectError?.message ?: "sem resposta"}"
+            )
+            connected.soTimeout = 20000
+            val out = DataOutputStream(connected.getOutputStream()); val input = DataInputStream(connected.getInputStream())
             val out = DataOutputStream(s.getOutputStream()); val input = DataInputStream(s.getInputStream())
             out.writeInt(MAGIC); out.flush()
             updateNotification("Servidor encontrado • autenticando PIN")
@@ -118,7 +123,7 @@ class SenderService : Service() {
             out.write(StreamCrypto.proof(key)); out.flush()
             if (input.readInt() != 1) throw SecurityException("PIN incorreto no receptor")
             val noncePrefix = ByteArray(4).also { SecureRandom().nextBytes(it) }
-            out.write(noncePrefix); out.flush(); activeSocket.soTimeout = 0
+            out.write(noncePrefix); out.flush(); connected.soTimeout = 0
             var counter = 0L
             updateNotification("Pareado • iniciando captura")
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
