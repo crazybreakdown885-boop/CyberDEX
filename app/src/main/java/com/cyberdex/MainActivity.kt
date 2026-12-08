@@ -47,7 +47,7 @@ class MainActivity : Activity() {
         root.addView(button("Receber transmissão").apply {
             setOnClickListener { startActivity(Intent(this@MainActivity, ReceiverActivity::class.java)) }
         }, LinearLayout.LayoutParams(-1,56).apply { topMargin = 12 })
-        root.addView(label("Os dois aparelhos devem estar na mesma rede Wi-Fi", 12f, Color.GRAY).apply {
+        root.addView(label("Mesma rede Wi-Fi • Pareamento com código de 6 dígitos", 12f, Color.GRAY).apply {
             setPadding(0,24,0,0)
         })
         setContentView(root)
@@ -55,30 +55,34 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 71 && resultCode == RESULT_OK && data != null) {
+            val fields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32,8,32,0) }
             val ip = EditText(this).apply {
                 hint = "IP do aparelho receptor"; setSingleLine(true)
                 setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
             }
-            val box = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; setPadding(32,16,32,0)
-                addView(TextView(this@MainActivity).apply { text = "Digite o IP mostrado no receptor"; setTextColor(Color.WHITE) })
-                addView(ip)
+            val pin = EditText(this).apply {
+                hint = "Código de 6 dígitos"; inputType = 2; setSingleLine(true)
+                setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
             }
+            fields.addView(ip); fields.addView(pin)
             android.app.AlertDialog.Builder(this).setTitle("Conectar ao receptor")
-                .setView(box)
+                .setMessage("Digite o IP e o código exibido no aparelho receptor.")
+                .setView(fields)
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Transmitir") { _, _ ->
                     val host = ip.text.toString().trim()
-                    if (host.isBlank()) {
-                        Toast.makeText(this, "Informe o IP do receptor.", Toast.LENGTH_LONG).show()
+                    val code = pin.text.toString().trim()
+                    if (host.isBlank() || code.length != 6 || code.any { !it.isDigit() }) {
+                        Toast.makeText(this, "Informe o IP e o código de 6 dígitos.", Toast.LENGTH_LONG).show()
                     } else {
                         val service = Intent(this, SenderService::class.java).apply {
                             putExtra(SenderService.EXTRA_RESULT_CODE, resultCode)
                             putExtra(SenderService.EXTRA_DATA, data)
                             putExtra(SenderService.EXTRA_HOST, host)
+                            putExtra(SenderService.EXTRA_PIN, code)
                         }
                         if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
-                        Toast.makeText(this, "Iniciando transmissão para $host", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "Conectando ao receptor…", Toast.LENGTH_LONG).show()
                     }
                 }.show()
         }
