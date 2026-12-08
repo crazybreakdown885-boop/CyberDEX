@@ -115,7 +115,6 @@ class SenderService : Service() {
             )
             connected.soTimeout = 20000
             val out = DataOutputStream(connected.getOutputStream()); val input = DataInputStream(connected.getInputStream())
-            val out = DataOutputStream(s.getOutputStream()); val input = DataInputStream(s.getInputStream())
             out.writeInt(MAGIC); out.flush()
             updateNotification("Servidor encontrado • autenticando PIN")
             val salt = ByteArray(16); input.readFully(salt)
