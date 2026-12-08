@@ -9,8 +9,8 @@ android {
         applicationId = "com.cyberdex"
         minSdk = 21
         targetSdk = 28
-        versionCode = 11
-        versionName = "0.9.2-surface-lifecycle"
+        versionCode = 12
+        versionName = "0.10.0-cyberdex-redesign"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
