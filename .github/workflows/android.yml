@@ -25,18 +25,18 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: cyberDEX-0.10.0-redesign-apk
+          name: cyberDEX-1.0.0-java-rebuild
           path: app/build/outputs/apk/debug/*.apk
       - name: Publish GitHub prerelease with APK
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.10.0-cyberdex-redesign >/dev/null 2>&1; then
+          if gh release view v1.0.0-java-rebuild >/dev/null 2>&1; then
             gh release upload v0.10.0-cyberdex-redesign app/build/outputs/apk/debug/app-debug.apk --clobber
           else
             gh release create v0.10.0-cyberdex-redesign app/build/outputs/apk/debug/app-debug.apk \
-              --title "cyberDEX 0.10.0 - Interface e transmissão" \
-              --notes "Nova identidade visual e ícone Tux ciano; receptor imersivo com proporção preservada; serviço de transmissão em primeiro plano com bloqueio parcial de CPU durante a sessão; H.264 e pacotes AES-GCM; Wi-Fi local e USB via RNDIS quando suportado pelo Android. Compatível a partir do Android 5. O funcionamento em segundo plano depende das políticas de energia do aparelho." \
+              --title "cyberDEX 1.0.0 - Java rebuild" \
+              --notes "Rebuild Java-only: terminal cyberpunk, receiver fullscreen com ajuste de proporção, métricas FPS/RTT, MediaProjection + H.264 por hardware quando disponível, AES-GCM e transporte TCP na rede local Wi-Fi ou USB RNDIS. RNDIS exige suporte do Android/ROM. Android pode restringir serviços em segundo plano; não há garantia contra encerramento forçado." \
               --prerelease
           fi
