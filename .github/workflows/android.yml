@@ -5,7 +5,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,3 +24,16 @@ jobs:
         with:
           name: cyberDEX-wifi-alpha-apk
           path: app/build/outputs/apk/debug/*.apk
+      - name: Publish GitHub prerelease with APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.3.0-wifi-alpha >/dev/null 2>&1; then
+            gh release upload v0.3.0-wifi-alpha app/build/outputs/apk/debug/app-debug.apk --clobber
+          else
+            gh release create v0.3.0-wifi-alpha app/build/outputs/apk/debug/app-debug.apk \
+              --title "cyberDEX 0.3.0 - Wi-Fi Alpha" \
+              --notes "Primeira alpha com captura MediaProjection, vídeo H.264 local e pareamento AES-GCM. Ainda requer testes físicos em aparelhos; USB ainda não está implementado." \
+              --prerelease
+          fi
