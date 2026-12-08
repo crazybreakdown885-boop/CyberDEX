@@ -9,8 +9,8 @@ android {
         applicationId = "com.cyberdex"
         minSdk = 21
         targetSdk = 28
-        versionCode = 6
-        versionName = "0.6.0-fullscreen-usb"
+        versionCode = 7
+        versionName = "0.7.0-tv-low-latency"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

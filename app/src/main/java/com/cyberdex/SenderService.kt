@@ -91,15 +91,34 @@ class SenderService : Service() {
         try {
             updateNotification("Conectando em $host:$PORT")
             val s = Socket(); socket = s; s.tcpNoDelay = true; s.keepAlive = true
-            s.connect(InetSocketAddress(host, PORT), 10000); s.soTimeout = 15000
+            s.sendBufferSize = 256 * 1024; s.receiveBufferSize = 256 * 1024
+            var connectedSocket = false
+            var lastConnectError: Exception? = null
+            for (attempt in 1..5) {
+                try {
+                    updateNotification("Conectando ao receptor • tentativa $attempt/5")
+                    s.connect(InetSocketAddress(host, PORT), 5000)
+                    connectedSocket = true
+                    break
+                } catch (e: Exception) {
+                    lastConnectError = e
+                    try { s.close() } catch (_: Exception) {}
+                    if (attempt < 5) { Thread.sleep(900); val retry = Socket(); retry.tcpNoDelay = true; retry.keepAlive = true; retry.sendBufferSize = 256 * 1024; retry.receiveBufferSize = 256 * 1024; socket = retry; if (attempt == 4) { retry.connect(InetSocketAddress(host, PORT), 5000); connectedSocket = true } }
+                }
+            }
+            val activeSocket = socket ?: throw IllegalStateException("Socket indisponível")
+            if (!connectedSocket) throw java.io.IOException("Não conectou em $host:$PORT: ${lastConnectError?.message ?: "sem resposta"}")
+            activeSocket.soTimeout = 20000
+            val out = DataOutputStream(activeSocket.getOutputStream()); val input = DataInputStream(activeSocket.getInputStream())
             val out = DataOutputStream(s.getOutputStream()); val input = DataInputStream(s.getInputStream())
             out.writeInt(MAGIC); out.flush()
+            updateNotification("Servidor encontrado • autenticando PIN")
             val salt = ByteArray(16); input.readFully(salt)
             val key = StreamCrypto.deriveKey(pin, salt)
             out.write(StreamCrypto.proof(key)); out.flush()
             if (input.readInt() != 1) throw SecurityException("PIN incorreto no receptor")
             val noncePrefix = ByteArray(4).also { SecureRandom().nextBytes(it) }
-            out.write(noncePrefix); out.flush(); s.soTimeout = 0
+            out.write(noncePrefix); out.flush(); activeSocket.soTimeout = 0
             var counter = 0L
             updateNotification("Pareado • iniciando captura")
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -120,8 +139,20 @@ class SenderService : Service() {
             format.setInteger(MediaFormat.KEY_BIT_RATE, targetBitrate)
             format.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            if (Build.VERSION.SDK_INT >= 30) {
+                try { format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1) } catch (_: Exception) {}
+            }
             val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC); encoder = codec
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            try {
+                codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            } catch (first: Exception) {
+                val fallback = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
+                fallback.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                fallback.setInteger(MediaFormat.KEY_BIT_RATE, targetBitrate)
+                fallback.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+                fallback.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+                codec.configure(fallback, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            }
             val surface = codec.createInputSurface(); codec.start()
             virtualDisplay = projection?.createVirtualDisplay("cyberDEX", width, height, metrics.densityDpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)

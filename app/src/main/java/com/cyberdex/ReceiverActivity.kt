@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.view.Gravity
 import android.view.Surface
@@ -36,6 +37,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     @Volatile private var client: Socket? = null
     @Volatile private var decoder: MediaCodec? = null
     private var discoverySocket: DatagramSocket? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
     private var connected = false
     private var selectedTransport = "Automático"
     private val pairingPin = "%06d".format(SecureRandom().nextInt(1_000_000))
@@ -133,6 +135,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         setContentView(root)
         video.holder.addCallback(this)
+        acquireMulticastLock()
         startDiscovery()
         refreshAddresses()
     }
@@ -182,6 +185,13 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             if (connected) panel.visibility = View.GONE
             else panel.visibility = View.VISIBLE
         }
+    }
+
+    private fun acquireMulticastLock() {
+        try {
+            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            multicastLock = wifi.createMulticastLock("cyberDEX-discovery").apply { setReferenceCounted(false); acquire() }
+        } catch (_: Exception) {}
     }
 
     private fun startDiscovery() {
@@ -282,7 +292,18 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         if (csd1 != null) format.setByteBuffer("csd-1", java.nio.ByteBuffer.wrap(csd1))
         val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         decoder = codec
-        codec.configure(format, surface, null, 0); codec.start()
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            try { format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1) } catch (_: Exception) {}
+        }
+        try {
+            codec.configure(format, surface, null, 0)
+        } catch (first: Exception) {
+            val fallback = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
+            fallback.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd0))
+            if (csd1 != null) fallback.setByteBuffer("csd-1", java.nio.ByteBuffer.wrap(csd1))
+            codec.configure(fallback, surface, null, 0)
+        }
+        codec.start()
         connected = true
         updateStatus("ESPELHANDO • ${width} × ${height}")
         val info = MediaCodec.BufferInfo()
@@ -330,6 +351,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private fun stopReceiver() {
         running = false
         try { discoverySocket?.close() } catch (_: Exception) {}
+        try { multicastLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}; multicastLock = null
         try { client?.close() } catch (_: Exception) {}
         try { server?.close() } catch (_: Exception) {}
         releaseDecoder()
