@@ -22,6 +22,7 @@ import java.net.*;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
 import javax.crypto.SecretKey;
 
 public class ReceiverActivity extends Activity implements SurfaceHolder.Callback {
@@ -104,10 +105,10 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
         int width=h.readInt(),height=h.readInt();if(width<2||height<2||width>4096||height>4096)throw new IOException("Invalid dimensions");
         int n0=h.readInt();if(n0<1||n0>65536)throw new IOException("Missing H264 SPS");byte[] csd0=new byte[n0];h.readFully(csd0);
         int n1=h.readInt();if(n1<0||n1>65536)throw new IOException("Invalid H264 PPS");byte[] csd1=n1==0?null:new byte[n1];if(csd1!=null)h.readFully(csd1);
-        fitVideo(width,height);
+        Surface decodeSurface=fitVideo(width,height);
         MediaFormat fmt=MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC,width,height);
         fmt.setByteBuffer("csd-0",ByteBuffer.wrap(csd0));if(csd1!=null)fmt.setByteBuffer("csd-1",ByteBuffer.wrap(csd1));
-        MediaCodec codec=MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);decoder=codec;codec.configure(fmt,surface,null,0);codec.start();
+        MediaCodec codec=MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);decoder=codec;codec.configure(fmt,decodeSurface,null,0);codec.start();
         connected=true;showConnected();
         long lastPing=0;frames=0;lastFps=System.currentTimeMillis();
         MediaCodec.BufferInfo bi=new MediaCodec.BufferInfo();
@@ -129,10 +130,15 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
         int n=in.readInt();if(n<16||n>100000)throw new IOException("Invalid header packet");long seq=in.readLong();if(seq!=expected)throw new SecurityException("Invalid header sequence");
         byte[] e=new byte[n];in.readFully(e);return StreamCrypto.decrypt(key,nonce,seq,e);
     }
-    private void fitVideo(int w,int h){
+    private Surface fitVideo(int w,int h)throws Exception{
+        CountDownLatch applied=new CountDownLatch(1);
         runOnUiThread(()->{int sw=getResources().getDisplayMetrics().widthPixels,sh=getResources().getDisplayMetrics().heightPixels;
             float scale=Math.min((float)sw/w,(float)sh/h);int fw=Math.max(1,Math.round(w*scale)),fh=Math.max(1,Math.round(h*scale));
-            video.setLayoutParams(new FrameLayout.LayoutParams(fw,fh,Gravity.CENTER));});
+            video.setLayoutParams(new FrameLayout.LayoutParams(fw,fh,Gravity.CENTER));video.requestLayout();applied.countDown();});
+        applied.await(2,java.util.concurrent.TimeUnit.SECONDS);
+        long end=System.currentTimeMillis()+2500;
+        while(running&&System.currentTimeMillis()<end){Surface s=activeSurface;if(s!=null&&s.isValid)return s;Thread.sleep(40);}
+        throw new IOException("Video surface did not become ready after aspect-ratio layout");
     }
     private void showConnected(){runOnUiThread(()->{setup.setVisibility(View.GONE);metrics.setVisibility(View.VISIBLE);});}
     private void updateMetrics(){final long rtt=pingMs;final long rate=frames;runOnUiThread(()->metrics.setText(String.format(Locale.US,"FPS %02d   PING %s ms",rate,rtt<0?"--":Long.toString(rtt))));}
