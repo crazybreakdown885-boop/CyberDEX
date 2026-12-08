@@ -3,10 +3,21 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
-    <application android:theme="@style/AppTheme" android:label="cyberDEX" android:usesCleartextTraffic="true" android:allowBackup="false">
-        <activity android:name=".ReceiverActivity" android:screenOrientation="landscape" android:exported="false"/>
-        <service android:name=".SenderService" android:exported="false"/>
+    <application
+        android:theme="@style/AppTheme"
+        android:label="cyberDEX"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:usesCleartextTraffic="true"
+        android:allowBackup="false"
+        android:supportsRtl="true">
+        <activity android:name=".ReceiverActivity" android:screenOrientation="unspecified" android:exported="false"/>
+        <service
+            android:name=".SenderService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection"/>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
