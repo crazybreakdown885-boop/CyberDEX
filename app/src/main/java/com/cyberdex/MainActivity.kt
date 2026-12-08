@@ -58,7 +58,7 @@ class MainActivity : Activity() {
             val fields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32,8,32,0) }
             val ip = EditText(this).apply {
                 hint = "IP do aparelho receptor"; setSingleLine(true)
-                setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+                setTextColor(Color.BLACK); setHintTextColor(Color.GRAY)
             }
             val pin = EditText(this).apply {
                 hint = "Código de 6 dígitos"; inputType = 2; setSingleLine(true)
