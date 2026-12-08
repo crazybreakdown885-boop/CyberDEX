@@ -9,8 +9,8 @@ android {
         applicationId = "com.cyberdex"
         minSdk = 21
         targetSdk = 28
-        versionCode = 3
-        versionName = "0.3.0-wifi-alpha"
+        versionCode = 4
+        versionName = "0.4.0-wifi-fix"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
