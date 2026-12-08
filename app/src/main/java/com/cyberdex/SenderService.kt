@@ -56,13 +56,14 @@ class SenderService : Service() {
             .createNotificationChannel(NotificationChannel(CHANNEL, "cyberDEX", NotificationManager.IMPORTANCE_LOW))
     }
 
+    @Suppress("DEPRECATION")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val note = notification("Conectando ao receptor…")
         if (Build.VERSION.SDK_INT >= 29) startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         else startForeground(7, note)
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
-            else { @Suppress("DEPRECATION"); intent?.getParcelableExtra(EXTRA_DATA) }
+            else intent?.getParcelableExtra(EXTRA_DATA)
         val host = intent?.getStringExtra(EXTRA_HOST)?.trim().orEmpty()
         val pin = intent?.getStringExtra(EXTRA_PIN).orEmpty()
         val bitrate = intent?.getIntExtra(EXTRA_BITRATE, 1_200_000) ?: 1_200_000
@@ -174,7 +175,7 @@ class SenderService : Service() {
                                 }
                                 if (next != currentBitrate) {
                                     currentBitrate = next
-                                    codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, currentBitrate) })
+                                    try { codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, currentBitrate) }) } catch (_: Exception) {}
                                     updateNotification("Bitrate adaptativo • ${currentBitrate / 1000} kbps")
                                 }
                                 slowWrites = 0; fastWrites = 0; lastAdjustment = now
