@@ -135,7 +135,7 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
             video.setLayoutParams(new FrameLayout.LayoutParams(fw,fh,Gravity.CENTER));});
     }
     private void showConnected(){runOnUiThread(()->{setup.setVisibility(View.GONE);metrics.setVisibility(View.VISIBLE);});}
-    private void updateMetrics(){runOnUiThread(()->metrics.setText(String.format(Locale.US,"FPS %02d   PING %s ms",frames,pingMs<0?"--":Long.toString(pingMs))));}
+    private void updateMetrics(){final long rtt=pingMs;final long rate=frames;runOnUiThread(()->metrics.setText(String.format(Locale.US,"FPS %02d   PING %s ms",rate,rtt<0?"--":Long.toString(rtt))));}
     private void showInfo(String s){runOnUiThread(()->{if(info!=null){info.setText(s);setup.setVisibility(View.VISIBLE);}});}
     private void copyAddresses(){
         StringBuilder b=new StringBuilder();try{Enumeration<NetworkInterface> ns=NetworkInterface.getNetworkInterfaces();while(ns.hasMoreElements()){NetworkInterface n=ns.nextElement();if(!n.isUp()||n.isLoopback())continue;Enumeration<InetAddress> as=n.getInetAddresses();while(as.hasMoreElements()){InetAddress a=as.nextElement();if(a instanceof Inet4Address&&!a.isLoopbackAddress()){if(b.length()>0)b.append("\n");b.append(n.getName()).append(": ").append(a.getHostAddress());}}}}catch(Exception ignored){}
