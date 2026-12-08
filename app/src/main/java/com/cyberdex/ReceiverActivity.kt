@@ -34,6 +34,7 @@ import kotlin.concurrent.thread
 
 class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var status: TextView
+    private lateinit var videoView: SurfaceView
     private lateinit var panel: LinearLayout
     private lateinit var addressLabel: TextView
     private lateinit var transportSpinner: Spinner
@@ -72,6 +73,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         immersive()
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val video = SurfaceView(this).apply { setBackgroundColor(Color.BLACK); isClickable = true }
+        videoView = video
         root.addView(video, FrameLayout.LayoutParams(-1, -1))
         panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -474,6 +476,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val csd0 = ByteArray(csd0Size); headerIn.readFully(csd0)
         val csd1Size = headerIn.readInt(); require(csd1Size in 0..65536) { "Cabeçalho H.264 inválido" }
         val csd1 = if (csd1Size > 0) ByteArray(csd1Size).also { headerIn.readFully(it) } else null
+        runOnUiThread {
+            val screenW = resources.displayMetrics.widthPixels.coerceAtLeast(1)
+            val screenH = resources.displayMetrics.heightPixels.coerceAtLeast(1)
+            val scale = minOf(screenW.toFloat() / width, screenH.toFloat() / height)
+            val fitW = (width * scale).toInt().coerceAtLeast(1)
+            val fitH = (height * scale).toInt().coerceAtLeast(1)
+            videoView.layoutParams = FrameLayout.LayoutParams(fitW, fitH, Gravity.CENTER)
+        }
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd0))
         if (csd1 != null) format.setByteBuffer("csd-1", java.nio.ByteBuffer.wrap(csd1))
