@@ -14,7 +14,7 @@
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
         android:supportsRtl="true">
-        <activity android:name=".ReceiverActivity" android:screenOrientation="unspecified" android:exported="false"/>
+        <activity android:name=".ReceiverActivity" android:screenOrientation="landscape" android:exported="false"/>
         <service android:name=".SenderService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
