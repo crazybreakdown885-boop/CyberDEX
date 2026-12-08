@@ -117,7 +117,7 @@ class SenderService : Service() {
                     updateNotification("Transmitindo • ${width}×${height}")
                 } else if (index >= 0) {
                     val buffer = codec.getOutputBuffer(index)
-                    if (buffer != null && info.size > 0 && headerSent) {
+                    if (buffer != null && info.size > 0 && headerSent && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                         val bytes = ByteArray(info.size)
                         buffer.position(info.offset); buffer.limit(info.offset + info.size); buffer.get(bytes)
                         out.writeInt(bytes.size); out.writeLong(info.presentationTimeUs)
