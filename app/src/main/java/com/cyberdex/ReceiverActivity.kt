@@ -142,7 +142,12 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         root.addView(panel, panelParams)
         buildDesktopShell(root)
         video.setOnClickListener {
-            if (connected) panel.visibility = if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            if (connected) {
+                val show = panel.visibility != View.VISIBLE
+                panel.visibility = if (show) View.VISIBLE else View.GONE
+                desktopBar.visibility = if (show) View.VISIBLE else View.GONE
+                if (!show) appDrawer.visibility = View.GONE
+            }
         }
         setContentView(root)
         video.holder.addCallback(this)
@@ -154,6 +159,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     private fun buildDesktopShell(root: FrameLayout) {
         desktopBar = LinearLayout(this).apply {
+            visibility = View.GONE
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(5), dp(10), dp(5))
@@ -313,8 +319,15 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         runOnUiThread {
             if (!running) return@runOnUiThread
             status.text = message
-            if (connected) panel.visibility = View.GONE
-            else panel.visibility = View.VISIBLE
+            if (connected) {
+                panel.visibility = View.GONE
+                desktopBar.visibility = View.GONE
+                appDrawer.visibility = View.GONE
+            } else {
+                panel.visibility = View.VISIBLE
+                desktopBar.visibility = View.GONE
+                appDrawer.visibility = View.GONE
+            }
         }
     }
 
