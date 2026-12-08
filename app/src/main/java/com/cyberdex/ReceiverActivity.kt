@@ -40,6 +40,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     @Volatile private var running = true
     @Volatile private var server: ServerSocket? = null
     @Volatile private var client: Socket? = null
+    @Volatile private var activeSurface: Surface? = null
+    @Volatile private var serverThreadStarted = false
     @Volatile private var decoder: MediaCodec? = null
     private var discoverySocket: DatagramSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
@@ -347,14 +349,25 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
+        activeSurface = holder.surface
         refreshAddresses()
         updateStatus("Aguardando transmissor • PIN $pairingPin")
-        thread(name = "cyberdex-server") { listen(holder.surface) }
+        if (!serverThreadStarted) {
+            serverThreadStarted = true
+            thread(name = "cyberdex-server") { listen() }
+        }
     }
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
-    override fun surfaceDestroyed(holder: SurfaceHolder) { stopReceiver() }
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        activeSurface = holder.surface
+    }
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        if (activeSurface === holder.surface) activeSurface = null
+        try { client?.close() } catch (_: Exception) {}
+        connected = false
+        updateStatus("Tela recriando • aguardando superfície de vídeo")
+    }
 
-    private fun listen(surface: Surface) {
+    private fun listen() {
         try {
             val s = ServerSocket()
             s.reuseAddress = true
@@ -368,7 +381,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                     client = incoming
                     incoming.tcpNoDelay = true; incoming.keepAlive = true; incoming.soTimeout = 15000
                     try {
-                        handleClient(incoming, surface)
+                        var targetSurface: Surface? = null
+                        while (running && targetSurface == null) {
+                            val candidate = activeSurface
+                            if (candidate != null && candidate.isValid) targetSurface = candidate
+                            else Thread.sleep(100)
+                        }
+                        if (!running) throw EOFException("Receptor encerrado")
+                        handleClient(incoming, targetSurface ?: throw IllegalStateException("Superfície de vídeo indisponível"))
                     } catch (_: EOFException) {
                         connected = false
                         updateStatus("Conexão encerrada • aguardando reconexão")
@@ -390,6 +410,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             if (running) updateStatus("Falha no servidor: ${e.message ?: e.javaClass.simpleName}")
         } finally {
             try { server?.close() } catch (_: Exception) {}; server = null
+            serverThreadStarted = false
         }
     }
 
@@ -492,6 +513,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
 
     private fun stopReceiver() {
         running = false
+        activeSurface = null
         try { discoverySocket?.close() } catch (_: Exception) {}
         try { multicastLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}; multicastLock = null
         try { client?.close() } catch (_: Exception) {}
