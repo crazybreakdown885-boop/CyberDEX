@@ -16,6 +16,9 @@ import android.widget.*
 import android.graphics.Color
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.media.MediaCodecList
+import android.content.pm.ApplicationInfo
+import android.graphics.drawable.GradientDrawable
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.io.EOFException
@@ -42,6 +45,9 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private var selectedTransport = "Automático"
     private val pairingPin = "%06d".format(SecureRandom().nextInt(1_000_000))
     private var currentAddresses: List<Pair<String,String>> = emptyList()
+    private lateinit var desktopBar: LinearLayout
+    private lateinit var appDrawer: LinearLayout
+    private var desktopBarVisible = true
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun immersive() {
@@ -130,6 +136,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             setMargins(dp(12), dp(12), dp(12), dp(12))
         }
         root.addView(panel, panelParams)
+        buildDesktopShell(root)
         video.setOnClickListener {
             if (connected) panel.visibility = if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
@@ -138,6 +145,126 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         acquireMulticastLock()
         startDiscovery()
         refreshAddresses()
+    }
+
+
+    private fun buildDesktopShell(root: FrameLayout) {
+        desktopBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(10, 18, 29))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(0, 150, 190))
+            }
+            elevation = dp(12).toFloat()
+        }
+        fun dockButton(label: String, action: () -> Unit): TextView =
+            TextView(this).apply {
+                text = label
+                textSize = 12f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setOnClickListener { action() }
+            }
+        val brand = TextView(this).apply {
+            text = "cyberDEX"
+            textSize = 15f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(0, 210, 255))
+            gravity = Gravity.CENTER
+            setPadding(dp(7), 0, dp(8), 0)
+        }
+        desktopBar.addView(brand, LinearLayout.LayoutParams(0, -1, 1f))
+        desktopBar.addView(dockButton("APPS") {
+            appDrawer.visibility = if (appDrawer.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        })
+        desktopBar.addView(dockButton("CONEXÃO") {
+            panel.visibility = if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        })
+        desktopBar.addView(dockButton("MONITOR") {
+            desktopBarVisible = !desktopBarVisible
+            desktopBar.visibility = if (desktopBarVisible) View.VISIBLE else View.GONE
+            appDrawer.visibility = View.GONE
+        })
+        root.addView(desktopBar, FrameLayout.LayoutParams(-1, dp(58), Gravity.BOTTOM).apply {
+            setMargins(dp(8), 0, dp(8), dp(8))
+        })
+
+        appDrawer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(12, 21, 33))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(0, 150, 190))
+            }
+            elevation = dp(16).toFloat()
+        }
+        appDrawer.addView(TextView(this).apply {
+            text = "APLICATIVOS"
+            textSize = 13f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(0, 210, 255))
+            setPadding(0, 0, 0, dp(8))
+        })
+        val grid = android.widget.GridLayout(this).apply { columnCount = 4 }
+        val apps = try {
+            packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                .filter { packageManager.getLaunchIntentForPackage(it.packageName) != null && it.packageName != packageName }
+                .sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
+        } catch (_: Exception) { emptyList<ApplicationInfo>() }
+        for (app in apps) {
+            val launch = packageManager.getLaunchIntentForPackage(app.packageName) ?: continue
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(5), dp(3), dp(5))
+                isClickable = true
+                setOnClickListener {
+                    try { startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    catch (e: Exception) { Toast.makeText(this@ReceiverActivity, "Não foi possível abrir o app: ${e.message}", Toast.LENGTH_SHORT).show() }
+                    appDrawer.visibility = View.GONE
+                }
+            }
+            tile.addView(ImageView(this).apply {
+                try { setImageDrawable(packageManager.getApplicationIcon(app)) } catch (_: Exception) {}
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(38), dp(38)))
+            tile.addView(TextView(this).apply {
+                text = packageManager.getApplicationLabel(app).toString()
+                textSize = 9f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(-1, dp(32)))
+            val params = android.widget.GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(78)
+                columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+            grid.addView(tile, params)
+        }
+        if (apps.isEmpty()) {
+            grid.addView(TextView(this).apply {
+                text = "Nenhum aplicativo com ícone de inicialização foi encontrado."
+                setTextColor(Color.LTGRAY)
+                textSize = 12f
+            })
+        }
+        appDrawer.addView(ScrollView(this).apply {
+            isFillViewport = true
+            addView(grid)
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(appDrawer, FrameLayout.LayoutParams(-1, dp(390), Gravity.BOTTOM).apply {
+            setMargins(dp(8), 0, dp(8), dp(72))
+        })
+        appDrawer.visibility = View.GONE
     }
 
     private fun allAddresses(): List<Pair<String,String>> {
@@ -290,17 +417,8 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd0))
         if (csd1 != null) format.setByteBuffer("csd-1", java.nio.ByteBuffer.wrap(csd1))
-        val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val codec = createAndStartDecoder(format, surface)
         decoder = codec
-        try {
-            codec.configure(format, surface, null, 0)
-        } catch (first: Exception) {
-            val fallback = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
-            fallback.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd0))
-            if (csd1 != null) fallback.setByteBuffer("csd-1", java.nio.ByteBuffer.wrap(csd1))
-            codec.configure(fallback, surface, null, 0)
-        }
-        codec.start()
         connected = true
         updateStatus("ESPELHANDO • ${width} × ${height}")
         val info = MediaCodec.BufferInfo()
@@ -308,7 +426,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
             val packet = readEncrypted(input, key, noncePrefix, expectedCounter++)
             val frameIn = DataInputStream(ByteArrayInputStream(packet))
             val pts = frameIn.readLong()
-            frameIn.readInt()
+            val frameFlags = frameIn.readInt()
             val size = frameIn.readInt()
             if (size !in 1..8_000_000) throw IllegalStateException("Quadro inválido: $size bytes")
             val bytes = ByteArray(size); frameIn.readFully(bytes)
@@ -319,14 +437,39 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
                 buffer.clear()
                 if (size > buffer.remaining()) throw IllegalStateException("Quadro excede o buffer do decoder")
                 buffer.put(bytes)
-                codec.queueInputBuffer(index, 0, size, pts, 0)
+                codec.queueInputBuffer(index, 0, size, pts, frameFlags and MediaCodec.BUFFER_FLAG_PARTIAL_FRAME)
             }
-            var outIndex = codec.dequeueOutputBuffer(info, 0)
+            var outIndex = codec.dequeueOutputBuffer(info, 10_000)
             while (outIndex >= 0) {
                 codec.releaseOutputBuffer(outIndex, true)
                 outIndex = codec.dequeueOutputBuffer(info, 0)
             }
         }
+    }
+
+
+    private fun createAndStartDecoder(format: MediaFormat, surface: Surface): MediaCodec {
+        val infos = MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos
+            .filter { !it.isEncoder && it.supportedTypes.any { type -> type.equals(MediaFormat.MIMETYPE_VIDEO_AVC, true) } }
+            .sortedBy { info ->
+                val name = info.name.lowercase()
+                if (name.contains("google") || name.contains("software") || name.contains("c2.android")) 1 else 0
+            }
+        var lastError: Exception? = null
+        for (info in infos) {
+            var candidate: MediaCodec? = null
+            try {
+                candidate = MediaCodec.createByCodecName(info.name)
+                candidate.configure(format, surface, null, 0)
+                candidate.start()
+                updateStatus("Decoder ativo: ${info.name}")
+                return candidate
+            } catch (e: Exception) {
+                lastError = e
+                try { candidate?.release() } catch (_: Exception) {}
+            }
+        }
+        throw IllegalStateException("Nenhum decoder H.264 conseguiu iniciar: ${lastError?.message ?: "codec indisponível"}", lastError)
     }
 
     private fun readEncrypted(input: DataInputStream, key: SecretKey, prefix: ByteArray, expected: Long): ByteArray {

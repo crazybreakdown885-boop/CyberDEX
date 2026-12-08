@@ -169,6 +169,9 @@ class SenderService : Service() {
             var slowWrites = 0
             var fastWrites = 0
             var lastAdjustment = SystemClock.elapsedRealtime()
+            val accessUnit = ByteArrayOutputStream()
+            var accessUnitPts = 0L
+            var accessUnitFlags = 0
             updateNotification("Capturando • ${width}×${height} • $fps FPS")
             while (running) {
                 val index = codec.dequeueOutputBuffer(info, 10000)
@@ -194,9 +197,20 @@ class SenderService : Service() {
                             (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                             val bytes = ByteArray(info.size)
                             buffer.position(info.offset); buffer.limit(info.offset + info.size); buffer.get(bytes)
+                            if (accessUnit.size() == 0) {
+                                accessUnitPts = info.presentationTimeUs
+                                accessUnitFlags = info.flags
+                            } else {
+                                accessUnitFlags = accessUnitFlags or info.flags
+                            }
+                            accessUnit.write(bytes)
+                            val isPartial = (info.flags and MediaCodec.BUFFER_FLAG_PARTIAL_FRAME) != 0
+                            if (isPartial) continue
+                            val completeFrame = accessUnit.toByteArray()
+                            accessUnit.reset()
                             val frame = ByteArrayOutputStream().also { packet ->
                                 DataOutputStream(packet).use { d ->
-                                    d.writeLong(info.presentationTimeUs); d.writeInt(info.flags); d.writeInt(bytes.size); d.write(bytes)
+                                    d.writeLong(accessUnitPts); d.writeInt(accessUnitFlags); d.writeInt(completeFrame.size); d.write(completeFrame)
                                 }
                             }.toByteArray()
                             val before = SystemClock.elapsedRealtime()
