@@ -85,7 +85,7 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
             ServerSocket s=new ServerSocket();server=s;s.setReuseAddress(true);s.bind(new InetSocketAddress(PORT));s.setSoTimeout(1000);
             showInfo("READY • PIN "+pin+"\nListening on local Wi-Fi / USB RNDIS");
             while(running){try{Socket c=s.accept();client=c;c.setTcpNoDelay(true);c.setKeepAlive(true);c.setSoTimeout(0);
-                try{while(running&&(activeSurface==null||!activeSurface.isValid))Thread.sleep(80);if(!running)break;receive(c,activeSurface);}
+                try{while(running&&(activeSurface==null||!activeSurface.isValid()))Thread.sleep(80);if(!running)break;receive(c,activeSurface);}
                 catch(Exception e){showInfo("LINK LOST • "+e.getMessage()+"\nWaiting for reconnect");}
                 finally{try{c.close();}catch(Exception ignored){}client=null;releaseDecoder();connected=false;}
                 if(running)showInfo("READY • PIN "+pin+"\nWaiting for transmitter");
@@ -137,7 +137,7 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
             video.setLayoutParams(new FrameLayout.LayoutParams(fw,fh,Gravity.CENTER));video.requestLayout();applied.countDown();});
         applied.await(2,java.util.concurrent.TimeUnit.SECONDS);
         long end=System.currentTimeMillis()+2500;
-        while(running&&System.currentTimeMillis()<end){Surface s=activeSurface;if(s!=null&&s.isValid)return s;Thread.sleep(40);}
+        while(running&&System.currentTimeMillis()<end){Surface s=activeSurface;if(s!=null&&s.isValid())return s;Thread.sleep(40);}
         throw new IOException("Video surface did not become ready after aspect-ratio layout");
     }
     private void showConnected(){runOnUiThread(()->{setup.setVisibility(View.GONE);metrics.setVisibility(View.VISIBLE);});}
