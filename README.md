@@ -1,26 +1,29 @@
-# cyberDEX 0.9.0
+# cyberDEX 1.0.0 — Java rebuild
 
-## Modo desktop\nO receptor agora oferece um dock leve, gaveta de aplicativos instalados e alternância para modo monitor em tela cheia. Os aplicativos são iniciados pelo Android do próprio receptor; janelas livres simultâneas dependem do suporte de desktop/freeform da ROM e não são forçadas pelo app.\n\n## Novidades
-- Interface inicial redesenhada.
-- Receptor em tela cheia e vídeo ocupando toda a área disponível.
-- Painel de pareamento some quando o vídeo começa; toque na tela para mostrar/ocultar os controles.
-- O receptor trata EOF como encerramento da sessão, libera o decoder e volta a aguardar uma nova conexão.
-- Receptor lista IPs por Wi-Fi e USB/RNDIS, permite filtrar o transporte e copiar o IP.
-- Transmissor oferece Automático, Wi-Fi e USB/RNDIS.
-- Decoder aguarda um buffer de entrada em vez de descartar quadros quando a fila está cheia.
+A clean Java-native Android rebuild focused on low-latency screen mirroring.
 
-## Wi-Fi
-Abra o receptor e depois inicie a transmissão. Use descoberta automática ou o IP/PIN do receptor.
+## Architecture
+- Android runtime: Java, MediaProjection, MediaCodec H.264, SurfaceView.
+- Security: six-digit pairing PIN, PBKDF2-HMAC-SHA256 key derivation, HMAC proof, AES-256-GCM authenticated packets.
+- Local transport: TCP with TCP_NODELAY and a small framing protocol. Works over local Wi-Fi and over USB only when Android exposes a network interface such as RNDIS.
+- Receiver: dedicated immersive video surface, aspect-ratio-preserving fit, live decoded FPS and measured round-trip time.
+- Sender: foreground media-projection service, partial CPU wake lock while streaming, encoder worker and heartbeat worker.
 
-## USB
-Selecione USB/RNDIS nos dois aparelhos. O receptor mostra o IP USB se o Android tiver criado uma interface de rede USB. Copie esse IP e informe no transmissor.
-O RNDIS depende do suporte do kernel/ROM, da função tethering USB e dos papéis host/device. Não é um modo USB universal; sem IP RNDIS não existe uma rede TCP para transportar o vídeo.
+## Python tooling
+The Android application itself is Java. Python is used only for protocol tooling and automated checks; Python is not used to bypass Android's MediaProjection or foreground-service APIs.
 
-## Limitação
-EOF significa que o outro lado fechou o socket ou a conexão caiu. O receptor agora trata isso como fim de sessão e aguarda reconexão, mas a causa física (cabo, Wi-Fi, encerramento do serviço ou falha do encoder) ainda precisa ser diagnosticada no aparelho se continuar acontecendo. Áudio ainda não está implementado.
+## Pairing
+1. Open Receiver on the display device.
+2. Copy an IP address shown by its network interfaces and note the six-digit PIN.
+3. On the sender, choose a profile, start screen capture, and enter the receiver IP/PIN.
+4. For USB, enable USB tethering/RNDIS on the device that exposes the network and use the IP shown for that interface.
 
-## 0.9.2 — Surface lifecycle
+## Important transport limits
+USB is not a universal direct Android-to-Android data channel. This implementation uses a USB network interface (RNDIS) when the ROM, cable, host/device roles, and tethering support it. It does not yet implement the originally discussed shared encrypted temporary-file/ring-buffer USB transport.
+TCP is reliable but can accumulate latency under packet loss. A future UDP/RTP transport with frame dropping and jitter control is needed for the lowest possible latency.
 
-- O servidor TCP do receptor não é mais encerrado quando a `SurfaceView` é destruída/recriada.
-- A sessão ativa é fechada durante a recriação da superfície; o listener permanece disponível para reconexão.
-- O APK desta revisão depende da validação do workflow Android e de teste real entre os aparelhos.
+## Background limits
+The sender runs as a foreground media-projection service and holds a partial wake lock during the active session. Android, vendor battery management, force-stop, reboot, or revoked screen-capture permission can still stop it. No app can guarantee survival after a force-stop or device shutdown.
+
+## Compatibility
+Minimum Android API 21. Hardware H.264 availability and performance depend on each device. Android 5 receiver compatibility still requires physical testing on the target device.
