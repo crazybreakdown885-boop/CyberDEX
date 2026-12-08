@@ -1,32 +1,34 @@
 # cyberDEX 🐧
 
-Android-to-Android screen mirroring prototype with local Wi-Fi video streaming.
+Espelhamento de tela Android para Android por Wi-Fi local.
 
-## Wi-Fi alpha (0.3.0)
+## Versão 0.4.0 — Wi-Fi Fix Alpha
 
-1. Connect both Android devices to the same Wi-Fi network.
-2. On the receiver, tap **Receber transmissão**. Keep it open; it shows the local Wi-Fi IP, port 5000 and a temporary six-digit pairing code.
-3. On the sender, tap **Transmitir tela**, approve Android's screen-capture prompt, enter the receiver IP and the six-digit code.
-4. Keep the sender's foreground notification active while streaming. Tap **Parar receptor** to end the session.
+### Como conectar
+1. Instale o mesmo APK nos dois aparelhos.
+2. Conecte os dois à mesma rede Wi-Fi (não use rede de convidados com isolamento de clientes).
+3. No aparelho que vai RECEBER, abra **Receber transmissão**. Aguarde aparecer **Servidor ativo**, o IP e o código de seis dígitos.
+4. No aparelho que vai ENVIAR, abra **Transmitir tela**, aceite a permissão de captura, digite o IP mostrado no receptor e o código.
+5. Mantenha a notificação do cyberDEX ativa durante a transmissão.
 
-### Implemented in this alpha
+Se o transmissor não conectar, confirme que os dois estão na mesma rede/sub-rede, que o roteador não isola clientes e que o IP foi digitado sem espaços. O receptor precisa permanecer aberto.
 
-- Screen capture through Android MediaProjection.
-- H.264 hardware encoding/decoding through MediaCodec.
-- Local TCP transport with low-delay socket configuration.
-- Six-digit session pairing.
-- PBKDF2-derived session key, HMAC-SHA256 pairing proof and AES-256-GCM authenticated encryption for the video stream.
-- Resolution capped at 1280 pixels wide; initial encoder target 30 FPS / 2 Mbps.
-- No cloud service or external server.
+### Alterações desta versão
+- Declaração explícita do serviço Android como MediaProjection foreground service, incluindo a permissão específica exigida nas versões recentes do Android.
+- Inicialização do serviço com o tipo de foreground correto em Android 10+.
+- Callback de encerramento da MediaProjection e mensagens de diagnóstico na notificação.
+- Melhor descoberta do IP IPv4 do receptor e estado explícito de servidor ativo.
+- Melhorias na leitura/validação dos pacotes e na interface.
+- Novo ícone de aplicativo Tux/cyberDEX (adaptativo e legado).
 
-### Known limitations
+### Pipeline
+MediaProjection → MediaCodec H.264 → TCP local → AES-256-GCM → MediaCodec decoder → SurfaceView.
 
-- This is an early alpha. It has passed the Android Gradle build, but still needs real-device interoperability and latency testing.
-- Pairing code is temporary and short; keep the devices on a trusted local network. Online retry throttling and stronger pairing UX are still needed.
-- No automatic device discovery, adaptive bitrate/FPS, audio capture, or robust reconnection yet.
-- USB data transport is not implemented yet. USB host/device roles and hardware support vary; a cable alone does not create a video input.
-- MediaProjection and AVC codec support vary by Android version and device. Some Android 5 devices may not expose a usable AVC decoder.
+### Limitações conhecidas
+- Esta versão foi compilada no CI; ainda precisa de teste físico entre aparelhos Android específicos. Não há como declarar compatibilidade universal sem esses testes.
+- O código PIN temporário é curto; use somente em rede local confiável.
+- Ainda não há descoberta automática, taxa de bits adaptativa, áudio, reconexão automática nem transporte USB.
+- O USB direto depende de papéis USB host/device e suporte real dos aparelhos; cabo sozinho não equivale a HDMI.
+- Resolução alvo limitada a 1280 px de largura e 24 FPS / 1,5 Mbps para aliviar aparelhos modestos.
 
-## Compatibility
-
-Minimum SDK: Android 5.0 (API 21). JDK 17, Android Gradle Plugin 8.6.1, Gradle 8.7.
+Min SDK: Android 5.0 (API 21). Build: JDK 17, Gradle 8.7, Android Gradle Plugin 8.6.1.
