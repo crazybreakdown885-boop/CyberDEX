@@ -52,7 +52,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(22), dp(20), dp(22))
-            setBackgroundColor(bg)
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(3, 7, 12), Color.rgb(5, 18, 29), Color.rgb(3, 7, 12)))
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         header.addView(ImageView(this).apply {
@@ -65,7 +65,8 @@ class MainActivity : Activity() {
                 setSpan(android.text.style.ForegroundColorSpan(cyan), 5, 8, 0)
             }
         })
-        header.addView(text("LINK DE TELA • SEM NUVEM", 10f, Color.GRAY).apply { letterSpacing = .18f })
+        header.addView(text("LOCAL DISPLAY LINK  /  WI-FI + USB", 10f, Color.rgb(0, 210, 255)).apply { letterSpacing = .16f; setPadding(0, dp(4), 0, dp(2)) })
+        header.addView(text("TRANSMISSÃO DIRETA • CRIPTOGRAFIA AES-GCM", 9f, Color.GRAY).apply { letterSpacing = .08f })
         root.addView(header)
 
         val transportCard = card()
@@ -73,7 +74,7 @@ class MainActivity : Activity() {
         transportCard.addView(text("Como os aparelhos vão se conectar?", 13f, Color.LTGRAY).apply { setPadding(0, dp(8), 0, dp(5)) })
         val transport = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Automático • Wi-Fi ou USB", "Wi-Fi local", "USB direto • RNDIS"))
+                listOf("AUTOMÁTICO • Wi-Fi ou USB", "WI-FI • rede local", "USB • RNDIS"))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
                 override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -92,7 +93,7 @@ class MainActivity : Activity() {
         qualityCard.addView(text("Escolha o equilíbrio entre nitidez e fluidez.", 13f, Color.LTGRAY).apply { setPadding(0, dp(8), 0, dp(5)) })
         val quality = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Leve • 480p / 20 FPS", "Balanceada • 854p / 24 FPS", "Nítida • até 1280p / 30 FPS"))
+                listOf("ECONÔMICA • 640 px / 20 FPS", "EQUILIBRADA • 854 px / 24 FPS", "ALTA • até 1280 px / 30 FPS"))
             setSelection(1)
             onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
