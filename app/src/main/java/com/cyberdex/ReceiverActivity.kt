@@ -51,6 +51,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
     private var currentAddresses: List<Pair<String,String>> = emptyList()
     private lateinit var desktopBar: LinearLayout
     private lateinit var appDrawer: LinearLayout
+    private lateinit var splashLogo: ImageView
     private var desktopBarVisible = true
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -141,6 +142,14 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         }
         root.addView(panel, panelParams)
         buildDesktopShell(root)
+        splashLogo = ImageView(this).apply {
+            setImageResource(R.drawable.tux_logo)
+            contentDescription = "cyberDEX"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            alpha = 0.92f
+        }
+        root.addView(splashLogo, FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER))
+        root.postDelayed({ fadeSplash() }, 1600L)
         video.setOnClickListener {
             if (connected) {
                 val show = panel.visibility != View.VISIBLE
@@ -156,6 +165,21 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         refreshAddresses()
     }
 
+
+    private fun fadeSplash() {
+        if (!::splashLogo.isInitialized) return
+        splashLogo.animate().alpha(0f).setDuration(1100L).withEndAction {
+            splashLogo.visibility = View.GONE
+        }.start()
+    }
+
+    private fun showConnectionSplash() {
+        if (!::splashLogo.isInitialized) return
+        splashLogo.animate().cancel()
+        splashLogo.visibility = View.VISIBLE
+        splashLogo.alpha = 0.92f
+        splashLogo.postDelayed({ fadeSplash() }, 700L)
+    }
 
     private fun buildDesktopShell(root: FrameLayout) {
         desktopBar = LinearLayout(this).apply {
@@ -456,6 +480,7 @@ class ReceiverActivity : Activity(), SurfaceHolder.Callback {
         val codec = createAndStartDecoder(format, surface)
         decoder = codec
         connected = true
+        showConnectionSplash()
         updateStatus("ESPELHANDO • ${width} × ${height}")
         val info = MediaCodec.BufferInfo()
         while (running && !socket.isClosed) {
