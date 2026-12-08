@@ -1,31 +1,20 @@
-# cyberDEX 🐧
+# cyberDEX 0.6.0
 
-Espelhamento Android-para-Android, sem nuvem, com Wi-Fi local e modo USB por rede RNDIS quando os dois aparelhos oferecem esse suporte.
+## Novidades
+- Interface inicial redesenhada.
+- Receptor em tela cheia e vídeo ocupando toda a área disponível.
+- Painel de pareamento some quando o vídeo começa; toque na tela para mostrar/ocultar os controles.
+- O receptor trata EOF como encerramento da sessão, libera o decoder e volta a aguardar uma nova conexão.
+- Receptor lista IPs por Wi-Fi e USB/RNDIS, permite filtrar o transporte e copiar o IP.
+- Transmissor oferece Automático, Wi-Fi e USB/RNDIS.
+- Decoder aguarda um buffer de entrada em vez de descartar quadros quando a fila está cheia.
 
-## Versão 0.5.0 — Link Beta
+## Wi-Fi
+Abra o receptor e depois inicie a transmissão. Use descoberta automática ou o IP/PIN do receptor.
 
-### Wi-Fi
-1. Instale o mesmo APK nos dois aparelhos.
-2. Abra **Receber transmissão** no aparelho receptor.
-3. No transmissor, toque em **Transmitir tela**, autorize a captura e use **Buscar automaticamente**. Se a busca não achar, digite o IP e o PIN mostrados no receptor.
-4. Mantenha o receptor aberto e a notificação de transmissão ativa.
+## USB
+Selecione USB/RNDIS nos dois aparelhos. O receptor mostra o IP USB se o Android tiver criado uma interface de rede USB. Copie esse IP e informe no transmissor.
+O RNDIS depende do suporte do kernel/ROM, da função tethering USB e dos papéis host/device. Não é um modo USB universal; sem IP RNDIS não existe uma rede TCP para transportar o vídeo.
 
-A descoberta automática usa broadcast UDP na rede local. Redes de convidados ou roteadores com isolamento entre clientes podem bloquear a busca e a conexão; nesse caso, use o IP manual.
-
-### USB direto (RNDIS)
-O cyberDEX agora aceita o mesmo fluxo TCP/H.264 através de uma interface de rede USB, quando o Android expõe USB tethering/RNDIS como rede IP. Conecte os aparelhos com cabo/adaptador OTG compatível, ative a função de tethering USB nas configurações do Android que atua como dispositivo USB e confira se o receptor mostra um endereço identificado como **USB/RNDIS**. Digite esse IP no transmissor. O aplicativo não consegue ativar tethering por conta própria.
-
-**Limitação importante:** Android não oferece a todo aplicativo acesso universal ao barramento USB bruto entre dois celulares. O modo RNDIS só funciona se os papéis host/device, o kernel e a ROM dos dois aparelhos criarem uma interface de rede USB. Se não aparecer IP USB/RNDIS no receptor, esse cabo/adaptador/ROM não expôs uma conexão de dados compatível; o app não pode fabricar essa interface. Não é HDMI nem captura de vídeo externa.
-
-### Opções
-- Busca automática do receptor na rede local (UDP).
-- Perfis Econômico, Equilibrado e Alta.
-- Ajuste adaptativo de bitrate em resposta ao tempo de envio.
-- Exibição de IPs por interface, distinguindo Wi-Fi/rede de USB/RNDIS.
-- Pareamento com PIN e AES-GCM.
-- Decoder não repassa flags internos do encoder como flags de entrada do decodificador.
-
-### Pipeline
-MediaProjection → MediaCodec H.264 → TCP local (Wi-Fi ou interface IP USB/RNDIS) → AES-GCM → MediaCodec decoder → SurfaceView.
-
-Min SDK: Android 5.0 (API 21). A compilação e a compatibilidade física precisam ser verificadas em cada combinação de aparelho/ROM. Áudio ainda não está implementado.
+## Limitação
+EOF significa que o outro lado fechou o socket ou a conexão caiu. O receptor agora trata isso como fim de sessão e aguarda reconexão, mas a causa física (cabo, Wi-Fi, encerramento do serviço ou falha do encoder) ainda precisa ser diagnosticada no aparelho se continuar acontecendo. Áudio ainda não está implementado.

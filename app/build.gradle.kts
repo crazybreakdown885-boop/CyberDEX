@@ -9,8 +9,8 @@ android {
         applicationId = "com.cyberdex"
         minSdk = 21
         targetSdk = 28
-        versionCode = 5
-        versionName = "0.5.0-usb-link-beta"
+        versionCode = 6
+        versionName = "0.6.0-fullscreen-usb"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -22,18 +22,18 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: cyberDEX-0.5.0-usb-link-beta-apk
+          name: cyberDEX-0.6.0-fullscreen-usb-apk
           path: app/build/outputs/apk/debug/*.apk
       - name: Publish GitHub prerelease with APK
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.5.0-usb-link-beta >/dev/null 2>&1; then
-            gh release upload v0.5.0-usb-link-beta app/build/outputs/apk/debug/app-debug.apk --clobber
+          if gh release view v0.6.0-fullscreen-usb >/dev/null 2>&1; then
+            gh release upload v0.6.0-fullscreen-usb app/build/outputs/apk/debug/app-debug.apk --clobber
           else
-            gh release create v0.5.0-usb-link-beta app/build/outputs/apk/debug/app-debug.apk \
-              --title "cyberDEX 0.5.0 - USB Link Beta" \
-              --notes "Busca automática, perfis de qualidade, bitrate adaptativo e transporte USB via RNDIS quando suportado. Exige teste físico em aparelhos; RNDIS não é universal." \
+            gh release create v0.6.0-fullscreen-usb app/build/outputs/apk/debug/app-debug.apk \
+              --title "cyberDEX 0.6.0 - Fullscreen + USB" \
+              --notes "Interface redesenhada, receptor fullscreen, reconexão após EOF e opções de transporte Wi-Fi/USB RNDIS. RNDIS depende de suporte do Android." \
               --prerelease
           fi
