@@ -1,35 +1,28 @@
 # cyberDEX 🐧
 
-**Wireless & Wired Display System** — Android screen streaming designed for broad Android compatibility and low resource usage.
+Android-to-Android screen mirroring prototype. The current development milestone adds a real Wi-Fi H.264 capture/transport/decoder path.
 
-## Project status
+## Wi-Fi alpha (0.2.0)
 
-This repository contains the initial Android application foundation and visual identity. The current build is a UI/prototype milestone; end-to-end streaming, secure pairing, Wi-Fi transport, and USB transport are not yet implemented. The app must not be described as a working screen-mirroring release until those features are completed and tested on physical devices.
+1. Connect both Android devices to the same Wi-Fi network.
+2. On the receiver, tap **Receber transmissão** and keep the screen open. It displays the receiver's local IPv4 address and listens on TCP port 5000.
+3. On the sender, tap **Transmitir tela**, approve Android's screen-capture prompt, enter the receiver IP, and keep the app's foreground notification active.
+4. Stop by tapping **Parar receptor** on the receiver and stopping the sender service.
 
-## Goals
+The stream uses Android MediaProjection + MediaCodec H.264 hardware encoding and decoding where available, over a local TCP connection. Resolution is capped at 1280 pixels wide and the initial target is 30 FPS / 2 Mbps. This is an alpha implementation, not a claim of zero latency or universal codec support.
 
-- Broad Android compatibility (initial minimum: Android 5.0 / API 21).
-- Sender and receiver roles in one lightweight app foundation.
-- Minimal black/cyan Tux-inspired interface.
-- Wireless local streaming without cloud services.
-- Wired USB streaming where the devices' USB host/device roles and hardware support it.
-- H.264 hardware encode/decode where available.
-- Encrypted transport and low-latency buffering.
-- Adaptive resolution and frame rate.
+## Not implemented yet
 
-## Technical direction
+- Pairing authentication and AES-GCM transport encryption.
+- Adaptive bitrate/FPS and robust reconnection.
+- USB data transport. USB host/device roles and hardware support vary; a cable alone does not create a video input.
+- Audio capture.
+- Device-to-device testing across the full Android 5+ range.
 
-- Kotlin + Android SDK.
-- MediaProjection for user-authorized screen capture.
-- MediaCodec for hardware video encoding/decoding.
-- AES-GCM for authenticated encryption.
-- Bounded in-memory ring buffers for streaming. Do not continuously write video chunks to flash storage.
-- Transport abstraction so Wi-Fi and USB can share the same encoded stream pipeline.
+## Compatibility
+
+Minimum SDK is Android 5.0 (API 21). MediaProjection and hardware codecs vary by Android version and device. A device without a compatible AVC encoder/decoder may fail to stream.
 
 ## Build
 
-Open the project in Android Studio with JDK 17 and Android Gradle Plugin 8.6.1. The GitHub Actions workflow builds the debug APK.
-
-## Important USB limitation
-
-A USB cable alone does not make an Android device a video input. Direct USB streaming requires a supported USB host/accessory arrangement and compatible APIs/drivers on both devices. This project will use data transfer over USB, not HDMI/DisplayPort Alt Mode.
+JDK 17, Android Gradle Plugin 8.6.1, Gradle 8.7.
