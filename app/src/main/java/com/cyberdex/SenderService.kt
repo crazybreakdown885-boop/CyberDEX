@@ -18,6 +18,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
@@ -49,6 +50,7 @@ class SenderService : Service() {
     private var encoder: MediaCodec? = null
     private var socket: Socket? = null
     private var projectionCallback: MediaProjection.Callback? = null
+    private var cpuWakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -61,6 +63,13 @@ class SenderService : Service() {
         val note = notification("Conectando ao receptor…")
         if (Build.VERSION.SDK_INT >= 29) startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         else startForeground(7, note)
+        try {
+            val power = getSystemService(POWER_SERVICE) as PowerManager
+            if (cpuWakeLock?.isHeld != true) {
+                cpuWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cyberDEX:ScreenStream")
+                    .apply { setReferenceCounted(false); acquire(12L * 60L * 60L * 1000L) }
+            }
+        } catch (_: Exception) {}
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
             else intent?.getParcelableExtra(EXTRA_DATA)
@@ -251,6 +260,7 @@ class SenderService : Service() {
         try { projectionCallback?.let { projection?.unregisterCallback(it) } } catch (_: Exception) {}; projectionCallback = null
         try { projection?.stop() } catch (_: Exception) {}; projection = null
         try { socket?.close() } catch (_: Exception) {}; socket = null
+        try { cpuWakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}; cpuWakeLock = null
         try { stopForeground(true) } catch (_: Exception) {}; stopSelf()
     }
     override fun onDestroy() { stopStreaming(); super.onDestroy() }
