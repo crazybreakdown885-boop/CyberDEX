@@ -1,34 +1,31 @@
 # cyberDEX 🐧
 
-Espelhamento de tela Android para Android por Wi-Fi local.
+Espelhamento Android-para-Android, sem nuvem, com Wi-Fi local e modo USB por rede RNDIS quando os dois aparelhos oferecem esse suporte.
 
-## Versão 0.4.0 — Wi-Fi Fix Alpha
+## Versão 0.5.0 — Link Beta
 
-### Como conectar
+### Wi-Fi
 1. Instale o mesmo APK nos dois aparelhos.
-2. Conecte os dois à mesma rede Wi-Fi (não use rede de convidados com isolamento de clientes).
-3. No aparelho que vai RECEBER, abra **Receber transmissão**. Aguarde aparecer **Servidor ativo**, o IP e o código de seis dígitos.
-4. No aparelho que vai ENVIAR, abra **Transmitir tela**, aceite a permissão de captura, digite o IP mostrado no receptor e o código.
-5. Mantenha a notificação do cyberDEX ativa durante a transmissão.
+2. Abra **Receber transmissão** no aparelho receptor.
+3. No transmissor, toque em **Transmitir tela**, autorize a captura e use **Buscar automaticamente**. Se a busca não achar, digite o IP e o PIN mostrados no receptor.
+4. Mantenha o receptor aberto e a notificação de transmissão ativa.
 
-Se o transmissor não conectar, confirme que os dois estão na mesma rede/sub-rede, que o roteador não isola clientes e que o IP foi digitado sem espaços. O receptor precisa permanecer aberto.
+A descoberta automática usa broadcast UDP na rede local. Redes de convidados ou roteadores com isolamento entre clientes podem bloquear a busca e a conexão; nesse caso, use o IP manual.
 
-### Alterações desta versão
-- Declaração explícita do serviço Android como MediaProjection foreground service, incluindo a permissão específica exigida nas versões recentes do Android.
-- Inicialização do serviço com o tipo de foreground correto em Android 10+.
-- Callback de encerramento da MediaProjection e mensagens de diagnóstico na notificação.
-- Melhor descoberta do IP IPv4 do receptor e estado explícito de servidor ativo.
-- Melhorias na leitura/validação dos pacotes e na interface.
-- Novo ícone de aplicativo Tux/cyberDEX (adaptativo e legado).
+### USB direto (RNDIS)
+O cyberDEX agora aceita o mesmo fluxo TCP/H.264 através de uma interface de rede USB, quando o Android expõe USB tethering/RNDIS como rede IP. Conecte os aparelhos com cabo/adaptador OTG compatível, ative a função de tethering USB nas configurações do Android que atua como dispositivo USB e confira se o receptor mostra um endereço identificado como **USB/RNDIS**. Digite esse IP no transmissor. O aplicativo não consegue ativar tethering por conta própria.
+
+**Limitação importante:** Android não oferece a todo aplicativo acesso universal ao barramento USB bruto entre dois celulares. O modo RNDIS só funciona se os papéis host/device, o kernel e a ROM dos dois aparelhos criarem uma interface de rede USB. Se não aparecer IP USB/RNDIS no receptor, esse cabo/adaptador/ROM não expôs uma conexão de dados compatível; o app não pode fabricar essa interface. Não é HDMI nem captura de vídeo externa.
+
+### Opções
+- Busca automática do receptor na rede local (UDP).
+- Perfis Econômico, Equilibrado e Alta.
+- Ajuste adaptativo de bitrate em resposta ao tempo de envio.
+- Exibição de IPs por interface, distinguindo Wi-Fi/rede de USB/RNDIS.
+- Pareamento com PIN e AES-GCM.
+- Decoder não repassa flags internos do encoder como flags de entrada do decodificador.
 
 ### Pipeline
-MediaProjection → MediaCodec H.264 → TCP local → AES-256-GCM → MediaCodec decoder → SurfaceView.
+MediaProjection → MediaCodec H.264 → TCP local (Wi-Fi ou interface IP USB/RNDIS) → AES-GCM → MediaCodec decoder → SurfaceView.
 
-### Limitações conhecidas
-- Esta versão foi compilada no CI; ainda precisa de teste físico entre aparelhos Android específicos. Não há como declarar compatibilidade universal sem esses testes.
-- O código PIN temporário é curto; use somente em rede local confiável.
-- Ainda não há descoberta automática, taxa de bits adaptativa, áudio, reconexão automática nem transporte USB.
-- O USB direto depende de papéis USB host/device e suporte real dos aparelhos; cabo sozinho não equivale a HDMI.
-- Resolução alvo limitada a 1280 px de largura e 24 FPS / 1,5 Mbps para aliviar aparelhos modestos.
-
-Min SDK: Android 5.0 (API 21). Build: JDK 17, Gradle 8.7, Android Gradle Plugin 8.6.1.
+Min SDK: Android 5.0 (API 21). A compilação e a compatibilidade física precisam ser verificadas em cada combinação de aparelho/ROM. Áudio ainda não está implementado.

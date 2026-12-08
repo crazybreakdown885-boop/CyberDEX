@@ -14,9 +14,11 @@ import android.media.MediaFormat
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import java.io.ByteArrayOutputStream
@@ -34,6 +36,9 @@ class SenderService : Service() {
         const val EXTRA_DATA = "projection_data"
         const val EXTRA_HOST = "receiver_host"
         const val EXTRA_PIN = "pairing_pin"
+        const val EXTRA_BITRATE = "video_bitrate"
+        const val EXTRA_MAX_WIDTH = "max_width"
+        const val EXTRA_FPS = "video_fps"
         const val MAGIC = 0x43584458
         private const val PORT = 5000
         private const val CHANNEL = "cyberdex_stream"
@@ -47,190 +52,155 @@ class SenderService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT >= 26) {
-            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
-                .createNotificationChannel(NotificationChannel(CHANNEL, "cyberDEX", NotificationManager.IMPORTANCE_LOW))
-        }
+        if (Build.VERSION.SDK_INT >= 26) (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+            .createNotificationChannel(NotificationChannel(CHANNEL, "cyberDEX", NotificationManager.IMPORTANCE_LOW))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val note = notification("Conectando ao receptor…")
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        } else {
-            startForeground(7, note)
-        }
+        if (Build.VERSION.SDK_INT >= 29) startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        else startForeground(7, note)
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
-            intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent?.getParcelableExtra(EXTRA_DATA)
-        }
+        val data: Intent? = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
+            else { @Suppress("DEPRECATION"); intent?.getParcelableExtra(EXTRA_DATA) }
         val host = intent?.getStringExtra(EXTRA_HOST)?.trim().orEmpty()
         val pin = intent?.getStringExtra(EXTRA_PIN).orEmpty()
+        val bitrate = intent?.getIntExtra(EXTRA_BITRATE, 1_200_000) ?: 1_200_000
+        val maxWidth = intent?.getIntExtra(EXTRA_MAX_WIDTH, 960) ?: 960
+        val fps = intent?.getIntExtra(EXTRA_FPS, 24) ?: 24
         if (data == null || host.isBlank() || pin.length != 6 || pin.any { !it.isDigit() }) {
-            updateNotification("Dados de conexão inválidos")
-            stopStreaming()
-            return START_NOT_STICKY
+            updateNotification("Dados de conexão inválidos"); stopStreaming(); return START_NOT_STICKY
         }
         running = true
-        thread(name = "cyberdex-encoder") { stream(resultCode, data, host, pin) }
+        thread(name = "cyberdex-encoder") { stream(resultCode, data, host, pin, bitrate, maxWidth, fps) }
         return START_NOT_STICKY
     }
 
     private fun notification(message: String): Notification {
-        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
-        return builder.setContentTitle("cyberDEX").setContentText(message)
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
+        return b.setContentTitle("cyberDEX").setContentText(message)
             .setSmallIcon(android.R.drawable.presence_video_online).setOngoing(true).build()
     }
-
     private fun writeEncrypted(out: DataOutputStream, key: SecretKey, prefix: ByteArray, counter: Long, clear: ByteArray) {
         val encrypted = StreamCrypto.encrypt(key, prefix, counter, clear)
-        out.writeInt(encrypted.size)
-        out.writeLong(counter)
-        out.write(encrypted)
-        out.flush()
+        out.writeInt(encrypted.size); out.writeLong(counter); out.write(encrypted); out.flush()
     }
 
-    private fun stream(resultCode: Int, data: Intent, host: String, pin: String) {
+    private fun stream(resultCode: Int, data: Intent, host: String, pin: String, targetBitrate: Int, maxWidth: Int, fps: Int) {
         try {
             updateNotification("Conectando em $host:$PORT")
-            val s = Socket()
-            socket = s
-            s.tcpNoDelay = true
-            s.keepAlive = true
-            s.connect(InetSocketAddress(host, PORT), 8_000)
-            s.soTimeout = 12_000
-            val out = DataOutputStream(s.getOutputStream())
-            val input = DataInputStream(s.getInputStream())
-            out.writeInt(MAGIC)
-            out.flush()
-            val salt = ByteArray(16)
-            input.readFully(salt)
+            val s = Socket(); socket = s; s.tcpNoDelay = true; s.keepAlive = true
+            s.connect(InetSocketAddress(host, PORT), 10000); s.soTimeout = 15000
+            val out = DataOutputStream(s.getOutputStream()); val input = DataInputStream(s.getInputStream())
+            out.writeInt(MAGIC); out.flush()
+            val salt = ByteArray(16); input.readFully(salt)
             val key = StreamCrypto.deriveKey(pin, salt)
-            out.write(StreamCrypto.proof(key))
-            out.flush()
-            if (input.readInt() != 1) throw SecurityException("Código incorreto. Confira o PIN no receptor.")
+            out.write(StreamCrypto.proof(key)); out.flush()
+            if (input.readInt() != 1) throw SecurityException("PIN incorreto no receptor")
             val noncePrefix = ByteArray(4).also { SecureRandom().nextBytes(it) }
-            out.write(noncePrefix)
-            out.flush()
-            s.soTimeout = 0
+            out.write(noncePrefix); out.flush(); s.soTimeout = 0
             var counter = 0L
-
-            updateNotification("Pareado • preparando captura da tela")
+            updateNotification("Pareado • iniciando captura")
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            projection = manager.getMediaProjection(resultCode, data)
-                ?: throw IllegalStateException("Android não liberou a captura de tela")
+            projection = manager.getMediaProjection(resultCode, data) ?: throw IllegalStateException("Android recusou a captura")
             projectionCallback = object : MediaProjection.Callback() {
-                override fun onStop() {
-                    running = false
-                    updateNotification("Captura de tela encerrada pelo Android")
-                    stopStreaming()
-                }
+                override fun onStop() { running = false; updateNotification("Captura encerrada"); stopStreaming() }
             }
             projection?.registerCallback(projectionCallback!!, Handler(Looper.getMainLooper()))
-
             val metrics = DisplayMetrics()
             @Suppress("DEPRECATION")
             (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-            if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0) throw IllegalStateException("Resolução de tela inválida")
-            val scale = minOf(1f, 1280f / metrics.widthPixels.toFloat())
-            val width = ((metrics.widthPixels * scale).toInt() / 2) * 2
-            val height = ((metrics.heightPixels * scale).toInt() / 2) * 2
+            if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0) throw IllegalStateException("Resolução inválida")
+            val scale = minOf(1f, maxWidth.toFloat() / metrics.widthPixels.toFloat())
+            val width = maxOf(2, (metrics.widthPixels * scale).toInt() / 2 * 2)
+            val height = maxOf(2, (metrics.heightPixels * scale).toInt() / 2 * 2)
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            format.setInteger(MediaFormat.KEY_BIT_RATE, 1_500_000)
-            format.setInteger(MediaFormat.KEY_FRAME_RATE, 24)
+            format.setInteger(MediaFormat.KEY_BIT_RATE, targetBitrate)
+            format.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-            val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            encoder = codec
+            val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC); encoder = codec
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            val surface = codec.createInputSurface()
-            codec.start()
-            virtualDisplay = projection?.createVirtualDisplay(
-                "cyberDEX", width, height, metrics.densityDpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null
-            ) ?: throw IllegalStateException("Não foi possível criar o espelho virtual")
-
+            val surface = codec.createInputSurface(); codec.start()
+            virtualDisplay = projection?.createVirtualDisplay("cyberDEX", width, height, metrics.densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)
+                ?: throw IllegalStateException("Não foi possível criar a tela virtual")
             val info = MediaCodec.BufferInfo()
             var headerSent = false
-            updateNotification("Capturando tela • aguardando vídeo H.264")
+            var currentBitrate = targetBitrate
+            var slowWrites = 0
+            var fastWrites = 0
+            var lastAdjustment = SystemClock.elapsedRealtime()
+            updateNotification("Capturando • ${width}×${height} • $fps FPS")
             while (running) {
-                val index = codec.dequeueOutputBuffer(info, 10_000)
+                val index = codec.dequeueOutputBuffer(info, 10000)
                 if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    val outputFormat = codec.outputFormat
-                    val csd0 = outputFormat.getByteBuffer("csd-0") ?: throw IllegalStateException("Codificador não forneceu SPS/PPS (csd-0)")
-                    val csd1 = outputFormat.getByteBuffer("csd-1")
-                    val a = ByteArray(csd0.remaining())
-                    csd0.get(a)
+                    val of = codec.outputFormat
+                    val csd0 = of.getByteBuffer("csd-0")?.duplicate() ?: throw IllegalStateException("Codificador sem SPS/PPS")
+                    val csd1 = of.getByteBuffer("csd-1")?.duplicate()
+                    val a = ByteArray(csd0.remaining()); csd0.get(a)
                     val b = if (csd1 != null) ByteArray(csd1.remaining()).also { csd1.get(it) } else ByteArray(0)
-                    val headerBytes = ByteArrayOutputStream().also { bytes ->
+                    val header = ByteArrayOutputStream().also { bytes ->
                         DataOutputStream(bytes).use { h ->
-                            h.writeInt(width); h.writeInt(height)
-                            h.writeInt(a.size); h.write(a)
+                            h.writeInt(width); h.writeInt(height); h.writeInt(a.size); h.write(a)
                             h.writeInt(b.size); if (b.isNotEmpty()) h.write(b)
                         }
                     }.toByteArray()
-                    writeEncrypted(out, key, noncePrefix, counter++, headerBytes)
+                    writeEncrypted(out, key, noncePrefix, counter++, header)
                     headerSent = true
-                    updateNotification("Transmitindo • ${width}×${height} • 24 FPS")
+                    updateNotification("Vídeo ativo • adaptando bitrate")
                 } else if (index >= 0) {
                     try {
                         val buffer = codec.getOutputBuffer(index)
                         if (buffer != null && info.size > 0 && headerSent &&
                             (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                             val bytes = ByteArray(info.size)
-                            buffer.position(info.offset)
-                            buffer.limit(info.offset + info.size)
-                            buffer.get(bytes)
-                            val frameBytes = ByteArrayOutputStream().also { packet ->
-                                DataOutputStream(packet).use { frame ->
-                                    frame.writeLong(info.presentationTimeUs)
-                                    frame.writeInt(info.flags)
-                                    frame.writeInt(bytes.size)
-                                    frame.write(bytes)
+                            buffer.position(info.offset); buffer.limit(info.offset + info.size); buffer.get(bytes)
+                            val frame = ByteArrayOutputStream().also { packet ->
+                                DataOutputStream(packet).use { d ->
+                                    d.writeLong(info.presentationTimeUs); d.writeInt(info.flags); d.writeInt(bytes.size); d.write(bytes)
                                 }
                             }.toByteArray()
-                            writeEncrypted(out, key, noncePrefix, counter++, frameBytes)
+                            val before = SystemClock.elapsedRealtime()
+                            writeEncrypted(out, key, noncePrefix, counter++, frame)
+                            val elapsed = SystemClock.elapsedRealtime() - before
+                            if (elapsed > 120) slowWrites++ else if (elapsed < 35) fastWrites++
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - lastAdjustment >= 2000) {
+                                val next = when {
+                                    slowWrites >= 3 -> (currentBitrate * 0.80f).toInt().coerceAtLeast((targetBitrate / 3).coerceAtLeast(180_000))
+                                    fastWrites >= 10 -> (currentBitrate * 1.10f).toInt().coerceAtMost(targetBitrate)
+                                    else -> currentBitrate
+                                }
+                                if (next != currentBitrate) {
+                                    currentBitrate = next
+                                    codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, currentBitrate) })
+                                    updateNotification("Bitrate adaptativo • ${currentBitrate / 1000} kbps")
+                                }
+                                slowWrites = 0; fastWrites = 0; lastAdjustment = now
+                            }
                         }
-                    } finally {
-                        codec.releaseOutputBuffer(index, false)
-                    }
+                    } finally { codec.releaseOutputBuffer(index, false) }
                 }
             }
         } catch (e: Exception) {
             updateNotification("Falha: ${e.message ?: e.javaClass.simpleName}")
-        } finally {
-            stopStreaming()
-        }
+        } finally { stopStreaming() }
     }
 
-    private fun updateNotification(text: String) {
-        try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(7, notification(text)) } catch (_: Exception) {}
+    private fun updateNotification(message: String) {
+        try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(7, notification(message)) } catch (_: Exception) {}
     }
-
     private fun stopStreaming() {
         if (!running && projection == null && encoder == null && socket == null) return
         running = false
-        try { virtualDisplay?.release() } catch (_: Exception) {}
-        virtualDisplay = null
-        try { encoder?.stop() } catch (_: Exception) {}
-        try { encoder?.release() } catch (_: Exception) {}
-        encoder = null
-        try { projectionCallback?.let { projection?.unregisterCallback(it) } } catch (_: Exception) {}
-        projectionCallback = null
-        try { projection?.stop() } catch (_: Exception) {}
-        projection = null
-        try { socket?.close() } catch (_: Exception) {}
-        socket = null
-        try { stopForeground(true) } catch (_: Exception) {}
-        stopSelf()
+        try { virtualDisplay?.release() } catch (_: Exception) {}; virtualDisplay = null
+        try { encoder?.stop() } catch (_: Exception) {}; try { encoder?.release() } catch (_: Exception) {}; encoder = null
+        try { projectionCallback?.let { projection?.unregisterCallback(it) } } catch (_: Exception) {}; projectionCallback = null
+        try { projection?.stop() } catch (_: Exception) {}; projection = null
+        try { socket?.close() } catch (_: Exception) {}; socket = null
+        try { stopForeground(true) } catch (_: Exception) {}; stopSelf()
     }
-
-    override fun onDestroy() {
-        stopStreaming()
-        super.onDestroy()
-    }
+    override fun onDestroy() { stopStreaming(); super.onDestroy() }
     override fun onBind(intent: Intent?): IBinder? = null
 }

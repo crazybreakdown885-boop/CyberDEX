@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
@@ -14,10 +15,7 @@
         android:allowBackup="false"
         android:supportsRtl="true">
         <activity android:name=".ReceiverActivity" android:screenOrientation="unspecified" android:exported="false"/>
-        <service
-            android:name=".SenderService"
-            android:exported="false"
-            android:foregroundServiceType="mediaProjection"/>
+        <service android:name=".SenderService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
