@@ -44,7 +44,7 @@ class SenderService : Service() {
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= 26) {
-            getSystemService(NotificationManager::class.java)
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
                 .createNotificationChannel(NotificationChannel(CHANNEL, "cyberDEX", NotificationManager.IMPORTANCE_LOW))
         }
     }
@@ -162,7 +162,7 @@ class SenderService : Service() {
     }
 
     private fun updateNotification(text: String) {
-        getSystemService(NotificationManager::class.java).notify(7, notification(text))
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(7, notification(text))
     }
     private fun stopStreaming() {
         running = false
