@@ -1,9 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
@@ -12,11 +12,11 @@
         android:label="cyberDEX"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:usesCleartextTraffic="true"
         android:allowBackup="false"
-        android:supportsRtl="true">
-        <activity android:name=".ReceiverActivity" android:screenOrientation="landscape" android:exported="false"/>
-        <service android:name=".SenderService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false">
+        <activity android:name=".ReceiverActivity" android:exported="false" android:screenOrientation="unspecified" />
+        <service android:name=".SenderService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
