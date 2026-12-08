@@ -83,7 +83,7 @@ class MainActivity : Activity() {
             }
         }
         transportCard.addView(transport, LinearLayout.LayoutParams(-1, dp(48)))
-        transportCard.addView(text("USB usa uma interface de rede RNDIS fornecida pelo Android. Se não aparecer um IP USB nos aparelhos, a ROM/cabo não criou o link.", 11f, Color.GRAY).apply {
+        transportCard.addView(text("USB usa rede RNDIS do Android, com blocos de vídeo criptografados enviados em tempo real. Se não aparecer IP USB, confira cabo, tethering e suporte da ROM. Para reduzir interferência no Wi-Fi, prefira 5 GHz; o canal é controlado pelo roteador, não pelo app.", 11f, Color.GRAY).apply {
             setPadding(0, dp(5), 0, 0)
         })
         root.addView(transportCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
