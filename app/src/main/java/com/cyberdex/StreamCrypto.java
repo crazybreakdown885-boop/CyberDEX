@@ -14,7 +14,7 @@ public final class StreamCrypto {
     public static SecretKey deriveKey(String pin, byte[] salt) throws Exception {
         if(pin==null || !pin.matches("[0-9]{6}")) throw new IllegalArgumentException("PIN must contain six digits");
         PBEKeySpec spec=new PBEKeySpec(pin.toCharArray(),salt,100000,256);
-        try { byte[] raw=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded(); return new SecretKeySpec(raw,"AES"); }
+        try { byte[] raw=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).getEncoded(); return new SecretKeySpec(raw,"AES"); }
         finally { spec.clearPassword(); }
     }
     public static byte[] proof(SecretKey key) throws Exception {
