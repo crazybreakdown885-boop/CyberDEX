@@ -19,13 +19,14 @@ public final class NearbyDiscovery {
     private final Listener listener;
     private final List<Peer> peers=new CopyOnWriteArrayList<>();
     private volatile boolean running;
+    private volatile long generation;
     private Thread worker;
     public NearbyDiscovery(Context c,Listener l){context=c.getApplicationContext();listener=l;}
     public synchronized void start(){
-        if(running)return;running=true;
-        worker=new Thread(this::scan,"cyberdex-lan-discovery");worker.setDaemon(true);worker.start();
+        if(running)return;running=true;final long token=++generation;
+        worker=new Thread(()->scan(token),"cyberdex-lan-discovery");worker.setDaemon(true);worker.start();
     }
-    private void scan(){
+    private void scan(long token){
         WifiManager wm=(WifiManager)context.getSystemService(Context.WIFI_SERVICE);
         WifiManager.MulticastLock lock=null;
         try{
@@ -34,10 +35,10 @@ public final class NearbyDiscovery {
                 socket.setBroadcast(true);socket.setSoTimeout(650);
                 byte[] request="CYBERDEX_DISCOVER_V1".getBytes("UTF-8");
                 long end=System.currentTimeMillis()+4500;
-                while(running&&System.currentTimeMillis()<end){
+                while(running&&token==generation&&System.currentTimeMillis()<end){
                     try{socket.send(new DatagramPacket(request,request.length,InetAddress.getByName("255.255.255.255"),5001));}catch(Exception ignored){}
                     long until=System.currentTimeMillis()+650;
-                    while(running&&System.currentTimeMillis()<until){
+                    while(running&&token==generation&&System.currentTimeMillis()<until){
                         try{
                             byte[] data=new byte[256];DatagramPacket p=new DatagramPacket(data,data.length);socket.receive(p);
                             String reply=new String(p.getData(),0,p.getLength(),"UTF-8");
@@ -53,7 +54,7 @@ public final class NearbyDiscovery {
             }
         }catch(Exception e){if(running)listener.onError("Descoberta Wi-Fi indisponível: "+e.getMessage());}
         finally{if(lock!=null&&lock.isHeld())try{lock.release();}catch(Exception ignored){}}
-        if(running)listener.onPeers(new ArrayList<>(peers));
+        if(running&&token==generation)listener.onPeers(new ArrayList<>(peers));
     }
-    public synchronized void stop(){running=false;if(worker!=null){worker.interrupt();worker=null;}}
+    public synchronized void stop(){running=false;generation++;if(worker!=null){worker.interrupt();worker=null;}}
 }
