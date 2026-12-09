@@ -3,7 +3,7 @@ package com.cyberdex;
 import android.content.Context;
 import java.io.*;
 import java.net.*;
-import java.nio.file.*;
+import android.system.Os;
 import org.apache.commons.compress.archivers.tar.*;
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream;
 
@@ -37,7 +37,7 @@ public final class LinuxRuntime {
         File tmp=new File(dest.getParentFile(),"rootfs-new");deleteTree(tmp);tmp.mkdirs();String base=tmp.getCanonicalPath()+File.separator;
         try(InputStream raw=new BufferedInputStream(new FileInputStream(archive));XZCompressorInputStream xz=new XZCompressorInputStream(raw);TarArchiveInputStream tar=new TarArchiveInputStream(xz)){
             TarArchiveEntry e;byte[] buf=new byte[32768];while((e=tar.getNextTarEntry())!=null){File out=new File(tmp,e.getName());String path=out.getCanonicalPath();if(!path.startsWith(base))throw new IOException("Unsafe path in rootfs archive");if(e.isDirectory()){out.mkdirs();continue;}File parent=out.getParentFile();if(parent!=null)parent.mkdirs();
-                if(e.isSymbolicLink()){Files.deleteIfExists(out.toPath());Files.createSymbolicLink(out.toPath(),Paths.get(e.getLinkName()));continue;}
+                if(e.isSymbolicLink()){if(out.exists())out.delete();Os.symlink(e.getLinkName(),out.getAbsolutePath());continue;}
                 if(e.isFile()){try(FileOutputStream f=new FileOutputStream(out)){int n;while((n=tar.read(buf))!=-1)f.write(buf,0,n);}out.setExecutable((e.getMode()&0111)!=0,false);}
             }
         }
