@@ -12,8 +12,8 @@ android {
         applicationId = "com.cyberdex"
         minSdk = 21
         targetSdk = 28
-        versionCode = 14
-        versionName = "0.2.0-launcher-shell"
+        versionCode = 15
+        versionName = "0.3.0-linux-runtime"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
