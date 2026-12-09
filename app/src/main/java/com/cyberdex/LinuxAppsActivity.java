@@ -20,12 +20,17 @@ public final class LinuxAppsActivity extends Activity {
         add(list,"ESSENTIAL TOOLS • htop, git, nano, Python","apt install -y htop git nano python3 python3-pip");
         add(list,"WEB BROWSER • Chromium","apt install -y chromium");
         add(list,"LIGHT DESKTOP • XFCE + VNC SERVER","apt install -y xfce4 xfce4-terminal dbus-x11 tigervnc-standalone-server");
-        add(list,"DEVELOPER TOOLS • compiler, make, cmake","apt install -y build-essential cmake");
+        add(list,"DEVELOPER TOOLS • compiler, make, cmake","apt install -y build-essential cmake nodejs npm");
+        add(list,"INSTALL VS CODE WEB IDE","npm install -g code-server");
+        add(list,"START VS CODE WEB IDE • localhost:8080","code-server --bind-addr 127.0.0.1:8080 --auth none");
+        add(list,"CONFIGURE XFCE STARTUP","mkdir -p ~/.vnc && echo startxfce4 > ~/.vnc/xstartup && chmod +x ~/.vnc/xstartup");
+        add(list,"START XFCE DESKTOP • VNC localhost:5901","vncserver :1 -localhost yes -SecurityTypes None -geometry 1280x720 -depth 16");
+        add(list,"STOP XFCE DESKTOP","vncserver -kill :1");
         add(list,"ARCHIVE TOOLS","apt install -y unzip zip p7zip-full");
         Button terminal=new Button(this);terminal.setText("OPEN LINUX TERMINAL");root.addView(terminal);terminal.setOnClickListener(v->startActivity(new android.content.Intent(this,LinuxTerminalActivity.class)));
         setContentView(root);
     }
     private void add(LinearLayout list,String title,String cmd){Button b=new Button(this);b.setText(title);b.setAllCaps(false);list.addView(b);b.setOnClickListener(v->run(cmd));}
-    private void run(String cmd){if(!runtime.isInstalled()){output.setText("Install Debian first from the Linux page.");return;}try{if(process==null||!process.isAlive()){process=runtime.startShell();stdin=new BufferedWriter(new OutputStreamWriter(process.getOutputStream()));new Thread(()->{try(BufferedReader r=new BufferedReader(new InputStreamReader(process.getInputStream()))){String line;while((line=r.readLine())!=null){String x=line;runOnUiThread(()->output.append("\\n"+x));}}catch(Exception ignored){}},"cdx-app-catalog-output").start();}stdin.write(cmd);stdin.newLine();stdin.flush();output.setText("Running: "+cmd);}catch(Exception e){output.setText("Could not run command: "+e.getMessage());}}
+    private void run(String cmd){if(!runtime.isInstalled()){output.setText("Install Debian first from the Linux page.");return;}try{if(stdin==null){process=runtime.startShell();stdin=new BufferedWriter(new OutputStreamWriter(process.getOutputStream()));new Thread(()->{try(BufferedReader r=new BufferedReader(new InputStreamReader(process.getInputStream()))){String line;while((line=r.readLine())!=null){String x=line;runOnUiThread(()->output.append("\\n"+x));}}catch(Exception ignored){}},"cdx-app-catalog-output").start();}stdin.write(cmd);stdin.newLine();stdin.flush();output.setText("Running: "+cmd);}catch(Exception e){output.setText("Could not run command: "+e.getMessage());}}
     @Override protected void onDestroy(){if(process!=null)process.destroy();super.onDestroy();}
 }
