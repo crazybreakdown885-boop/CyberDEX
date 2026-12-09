@@ -7,6 +7,7 @@ import android.content.pm.*;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.projection.MediaProjectionManager;
 import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
