@@ -1,52 +1,59 @@
 package com.cyberdex;
 
 import android.content.Context;
-import android.net.nsd.NsdManager;
-import android.net.nsd.NsdServiceInfo;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import android.net.wifi.WifiManager;
+import java.net.*;
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Local-only mDNS discovery for CyberDEX peers. No IP or PIN is entered by the user. */
+/** Broadcast-based LAN discovery compatible with the built-in receiver. */
 public final class NearbyDiscovery {
-    public interface Listener {
-        void onPeers(List<Peer> peers);
-        void onError(String message);
-    }
+    public interface Listener { void onPeers(List<Peer> peers); void onError(String message); }
     public static final class Peer {
-        public final String name, host;
+        public final String name, host, pin;
         public final int port;
-        Peer(String n,String h,int p){name=n;host=h;port=p;}
-        @Override public String toString(){return name+"  •  "+host+":"+port;}
+        Peer(String n,String h,String p,int pt){name=n;host=h;pin=p;port=pt;}
+        @Override public String toString(){return name+" • "+host;}
     }
-    private final NsdManager nsd;
+    private final Context context;
     private final Listener listener;
-    private final List<Peer> peers=Collections.synchronizedList(new ArrayList<>());
-    private NsdManager.DiscoveryListener discovery;
-    public NearbyDiscovery(Context context,Listener listener){this.nsd=(NsdManager)context.getSystemService(Context.NSD_SERVICE);this.listener=listener;}
-    public void start(){
-        if(discovery!=null)return;
-        discovery=new NsdManager.DiscoveryListener(){
-            public void onDiscoveryStarted(String type){}
-            public void onServiceFound(NsdServiceInfo info){
-                if(!"_cyberdex._tcp.".equals(info.getServiceType()))return;
-                nsd.resolveService(info,new NsdManager.ResolveListener(){
-                    public void onResolveFailed(NsdServiceInfo s,int e){listener.onError("Não foi possível identificar "+s.getServiceName());}
-                    public void onServiceResolved(NsdServiceInfo s){
-                        String host=s.getHost()==null?"":s.getHost().getHostAddress();
-                        Peer p=new Peer(s.getServiceName(),host,s.getPort());
-                        synchronized(peers){for(Peer old:peers)if(old.name.equals(p.name)&&old.host.equals(p.host))return;peers.add(p);}
-                        listener.onPeers(snapshot());
-                    }
-                });
-            }
-            public void onServiceLost(NsdServiceInfo info){synchronized(peers){for(int i=peers.size()-1;i>=0;i--){if(peers.get(i).name.equals(info.getServiceName()))peers.remove(i);}}listener.onPeers(snapshot());}
-            public void onDiscoveryStopped(String type){}
-            public void onStartDiscoveryFailed(String type,int e){stop();listener.onError("Falha ao iniciar descoberta local ("+e+")");}
-            public void onStopDiscoveryFailed(String type,int e){stop();listener.onError("Falha ao encerrar descoberta ("+e+")");}
-        };
-        nsd.discoverServices("_cyberdex._tcp.",NsdManager.PROTOCOL_DNS_SD,discovery);
+    private final List<Peer> peers=new CopyOnWriteArrayList<>();
+    private volatile boolean running;
+    private Thread worker;
+    public NearbyDiscovery(Context c,Listener l){context=c.getApplicationContext();listener=l;}
+    public synchronized void start(){
+        if(running)return;running=true;
+        worker=new Thread(this::scan,"cyberdex-lan-discovery");worker.setDaemon(true);worker.start();
     }
-    private List<Peer> snapshot(){synchronized(peers){return new ArrayList<>(peers);}}
-    public void stop(){if(discovery!=null){try{nsd.stopServiceDiscovery(discovery);}catch(Exception ignored){}discovery=null;}}
+    private void scan(){
+        WifiManager wm=(WifiManager)context.getSystemService(Context.WIFI_SERVICE);
+        WifiManager.MulticastLock lock=null;
+        try{
+            if(wm!=null){lock=wm.createMulticastLock("cyberDEX-discovery");lock.setReferenceCounted(false);lock.acquire();}
+            try(DatagramSocket socket=new DatagramSocket()){
+                socket.setBroadcast(true);socket.setSoTimeout(650);
+                byte[] request="CYBERDEX_DISCOVER_V1".getBytes("UTF-8");
+                long end=System.currentTimeMillis()+4500;
+                while(running&&System.currentTimeMillis()<end){
+                    try{socket.send(new DatagramPacket(request,request.length,InetAddress.getByName("255.255.255.255"),5001));}catch(Exception ignored){}
+                    long until=System.currentTimeMillis()+650;
+                    while(running&&System.currentTimeMillis()<until){
+                        try{
+                            byte[] data=new byte[256];DatagramPacket p=new DatagramPacket(data,data.length);socket.receive(p);
+                            String reply=new String(p.getData(),0,p.getLength(),"UTF-8");
+                            String[] parts=reply.split("\\|");
+                            if(parts.length==3&&"CYBERDEX_HERE_V1".equals(parts[0])&&parts[1].matches("[0-9]{6}")){
+                                int port=Integer.parseInt(parts[2]);Peer peer=new Peer("cyberDEX receiver",p.getAddress().getHostAddress(),parts[1],port);
+                                boolean exists=false;for(Peer old:peers)if(old.host.equals(peer.host)){exists=true;break;}
+                                if(!exists){peers.add(peer);listener.onPeers(new ArrayList<>(peers));}
+                            }
+                        }catch(SocketTimeoutException ignored){}
+                    }
+                }
+            }
+        }catch(Exception e){if(running)listener.onError("Descoberta Wi-Fi indisponível: "+e.getMessage());}
+        finally{if(lock!=null&&lock.isHeld())try{lock.release();}catch(Exception ignored){}}
+        if(running)listener.onPeers(new ArrayList<>(peers));
+    }
+    public synchronized void stop(){running=false;if(worker!=null){worker.interrupt();worker=null;}}
 }
