@@ -17,6 +17,7 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="true">
         <activity android:name=".WebDavActivity" android:exported="false" />
+        <activity android:name=".SmbActivity" android:exported="false" />
         <activity android:name=".LinuxAppsActivity" android:exported="false" />
         <activity android:name=".LinuxWebActivity" android:exported="false" />
         <activity android:name=".LinuxTerminalActivity" android:exported="false" />
