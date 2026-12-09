@@ -27,7 +27,7 @@ public final class LinuxAppsActivity extends Activity {
         add(list,"START XFCE DESKTOP • VNC localhost:5901","vncserver :1 -localhost yes -SecurityTypes None -geometry 1280x720 -depth 16");
         add(list,"STOP XFCE DESKTOP","vncserver -kill :1");
         add(list,"ARCHIVE TOOLS","apt install -y unzip zip p7zip-full");
-        Button terminal=new Button(this);terminal.setText("OPEN LINUX TERMINAL");root.addView(terminal);terminal.setOnClickListener(v->startActivity(new android.content.Intent(this,LinuxTerminalActivity.class)));
+        Button ide=new Button(this);ide.setText("OPEN VS CODE WEB IDE IN CYBERDEX");root.addView(ide);ide.setOnClickListener(v->startActivity(new android.content.Intent(this,LinuxWebActivity.class)));\n        Button terminal=new Button(this);terminal.setText("OPEN LINUX TERMINAL");root.addView(terminal);terminal.setOnClickListener(v->startActivity(new android.content.Intent(this,LinuxTerminalActivity.class)));
         setContentView(root);
     }
     private void add(LinearLayout list,String title,String cmd){Button b=new Button(this);b.setText(title);b.setAllCaps(false);list.addView(b);b.setOnClickListener(v->run(cmd));}
