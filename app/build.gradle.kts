@@ -5,6 +5,7 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")
 }
 android {
     namespace = "com.cyberdex"
