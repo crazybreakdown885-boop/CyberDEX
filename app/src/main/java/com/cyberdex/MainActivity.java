@@ -16,7 +16,10 @@ public class MainActivity extends Activity {
     private final int bg=Color.rgb(7,10,16), panel=Color.rgb(17,24,35), cyan=Color.rgb(72,220,255), muted=Color.rgb(148,163,184);
     private LinearLayout content, nav;
     private String page="HOME";
-    private TextView inputStatus;\n    private NearbyDiscovery nearby;\n    private LinearLayout peerList;\n    private TextView discoveryStatus;
+    private TextView inputStatus;
+    private NearbyDiscovery nearby;
+    private LinearLayout peerList;
+    private TextView discoveryStatus;
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private TextView txt(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));return t;}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));d.setStroke(dp(1),stroke);return d;}
