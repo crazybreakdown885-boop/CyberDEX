@@ -13,7 +13,7 @@ Native Android launcher and tools for ARM64 devices, with an on-demand Debian AR
 - Discord Web shortcut inside CyberDEX.
 - Draggable CPU/RAM overlay, with Android overlay permission.
 - Controller input device listing, axis diagnostics, vibration test and a saved dead-zone profile.
-- Android document-tree access for internal storage, SD card and USB storage; authenticated HTTPS WebDAV and authenticated SMB2/SMB3 browsing with downloads.
+- Android document-tree access for internal storage, SD card and USB storage; authenticated HTTPS WebDAV and authenticated SMB2/SMB3 browsing, downloads and uploads.
 
 ## Linux setup
 Install Debian from the Linux tab, open the app catalog, update apt, then install LXDE/VNC or code-server. The code-server page opens inside CyberDEX at `http://127.0.0.1:8080`. For the graphical desktop, install XFCE/VNC and noVNC/websockify from the catalog, start the VNC server and the localhost-only WebSocket bridge, then open the desktop from the catalog inside CyberDEX. The viewer uses a local WebView and noVNC; the Debian GUI still runs inside PRoot and is not a hardware-accelerated VM.
