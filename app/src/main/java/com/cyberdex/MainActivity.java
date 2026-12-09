@@ -83,11 +83,18 @@ public class MainActivity extends Activity {
     
     private Button button(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.BLACK);b.setTextSize(12);b.setBackground(shape(cyan,cyan));return b;}
     private List<ResolveInfo> launchables(){Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);return getPackageManager().queryIntentActivities(i,0);}
-    private void listLaunchables(boolean onlyGames){listAppsInto(content,onlyGames);}
-    private void listAppsInto(LinearLayout target,boolean onlyGames){
+    private void listLaunchables(boolean onlyGames){
+        if(onlyGames){listAppsInto(content,true);return;}
+        title("INSTALLED LIBRARY","Your apps","Search and launch apps installed on this device.");
+        EditText search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(muted);search.setHint("⌕  Search apps…");search.setTextSize(13);search.setPadding(dp(15),dp(9),dp(15),dp(9));search.setBackground(shape(Color.argb(170,12,29,42),Color.argb(100,80,170,180)));content.addView(search);
+        gap(content,10);LinearLayout results=vertical();content.addView(results);listAppsInto(results,false,"");
+        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){listAppsInto(results,false,s.toString());}public void afterTextChanged(android.text.Editable e){}});
+    }
+    private void listAppsInto(LinearLayout target,boolean onlyGames){listAppsInto(target,onlyGames,"");}
+    private void listAppsInto(LinearLayout target,boolean onlyGames,String filter){
         ArrayList<ResolveInfo> list=new ArrayList<>(launchables());Collections.sort(list,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));
         int shown=0;LinearLayout row=null;boolean two=wide();
-        for(ResolveInfo r:list){ActivityInfo ai=r.activityInfo;boolean game=ai.applicationInfo.category==ApplicationInfo.CATEGORY_GAME || (android.os.Build.VERSION.SDK_INT>=26 && (ai.applicationInfo.flags&ApplicationInfo.FLAG_IS_GAME)!=0);if(onlyGames&&!game)continue;
+        for(ResolveInfo r:list){ActivityInfo ai=r.activityInfo;String appLabel=String.valueOf(r.loadLabel(getPackageManager()));if(filter.length()>0&&!appLabel.toLowerCase(java.util.Locale.ROOT).contains(filter.toLowerCase(java.util.Locale.ROOT)))continue;boolean game=ai.applicationInfo.category==ApplicationInfo.CATEGORY_GAME || (android.os.Build.VERSION.SDK_INT>=26 && (ai.applicationInfo.flags&ApplicationInfo.FLAG_IS_GAME)!=0);if(onlyGames&&!game)continue;
             LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(13),dp(13),dp(10),dp(13));
             GradientDrawable gd=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.argb(205,10,58,59),Color.argb(220,18,27,42),Color.argb(205,42,17,48)});gd.setCornerRadius(dp(20));gd.setStroke(dp(1),Color.argb(90,125,170,180));tile.setBackground(gd);
             ImageView icon=new ImageView(this);icon.setImageDrawable(r.loadIcon(getPackageManager()));tile.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
