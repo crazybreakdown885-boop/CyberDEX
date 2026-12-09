@@ -22,12 +22,16 @@ public final class LinuxAppsActivity extends Activity {
         add(list,"LIGHT DESKTOP • XFCE + VNC SERVER","apt install -y xfce4 xfce4-terminal dbus-x11 tigervnc-standalone-server");
         add(list,"DEVELOPER TOOLS • compiler, make, cmake","apt install -y build-essential cmake nodejs npm");
         add(list,"INSTALL VS CODE WEB IDE","npm install -g code-server");
-        add(list,"START VS CODE WEB IDE • localhost:8080","code-server --bind-addr 127.0.0.1:8080 --auth none");
+        add(list,"START VS CODE WEB IDE • localhost:8080","nohup code-server --bind-addr 127.0.0.1:8080 --auth none >/tmp/cdx-code-server.log 2>&1 &");
         add(list,"CONFIGURE XFCE STARTUP","mkdir -p ~/.vnc && echo startxfce4 > ~/.vnc/xstartup && chmod +x ~/.vnc/xstartup");
         add(list,"START XFCE DESKTOP • VNC localhost:5901","vncserver :1 -localhost yes -SecurityTypes None -geometry 1280x720 -depth 16");
         add(list,"STOP XFCE DESKTOP","vncserver -kill :1");
+        add(list,"INSTALL IN-APP LINUX DESKTOP VIEWER","apt install -y novnc websockify");
+        add(list,"START IN-APP DESKTOP VIEWER • localhost:6080","nohup websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5901 >/tmp/cdx-websockify.log 2>&1 &");
+        add(list,"OPEN CHROMIUM INSIDE LINUX DESKTOP","nohup chromium --no-sandbox --disable-dev-shm-usage >/tmp/cdx-chromium.log 2>&1 &");
         add(list,"ARCHIVE TOOLS","apt install -y unzip zip p7zip-full");
         Button ide=new Button(this);ide.setText("OPEN VS CODE WEB IDE IN CYBERDEX");root.addView(ide);ide.setOnClickListener(v->startActivity(new android.content.Intent(this,LinuxWebActivity.class)));
+        Button desktop=new Button(this);desktop.setText("OPEN XFCE DESKTOP INSIDE CYBERDEX");root.addView(desktop);desktop.setOnClickListener(v->{android.content.Intent i=new android.content.Intent(this,LinuxWebActivity.class);i.putExtra("url","http://127.0.0.1:6080/vnc.html?host=127.0.0.1&port=6080&autoconnect=true&resize=scale");i.putExtra("mode","vnc");startActivity(i);});
         Button discord=new Button(this);discord.setText("OPEN DISCORD WEB IN CYBERDEX");root.addView(discord);discord.setOnClickListener(v->{android.content.Intent i=new android.content.Intent(this,LinuxWebActivity.class);i.putExtra("url","https://discord.com/app");startActivity(i);});
         Button terminal=new Button(this);terminal.setText("OPEN LINUX TERMINAL");root.addView(terminal);terminal.setOnClickListener(v->startActivity(new android.content.Intent(this,LinuxTerminalActivity.class)));
         setContentView(root);
