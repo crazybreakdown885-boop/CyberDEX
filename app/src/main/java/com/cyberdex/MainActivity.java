@@ -1,118 +1,73 @@
 package com.cyberdex;
 
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.Intent;
+import android.app.*;
+import android.content.*;
+import android.content.pm.*;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.media.projection.MediaProjectionManager;
-import android.os.Bundle;
-import android.text.InputType;
-import android.view.Gravity;
-import android.view.View;
-import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
 
 public class MainActivity extends Activity {
-    private static final int CAPTURE_REQUEST = 71;
-    private int bitrate = 900000, maxWidth = 854, fps = 30;
-    private String transport = "AUTO";
-    private final int bg = Color.rgb(4,8,13), cyan = Color.rgb(0,220,255), amber = Color.rgb(255,178,55);
-    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
-
-    private GradientDrawable panel() {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(Color.rgb(9,18,27)); d.setCornerRadius(dp(3)); d.setStroke(dp(1), Color.rgb(0,105,135)); return d;
+    private final int bg=Color.rgb(7,10,16), panel=Color.rgb(17,24,35), cyan=Color.rgb(72,220,255), muted=Color.rgb(148,163,184);
+    private LinearLayout content, nav;
+    private String page="HOME";
+    private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+    private TextView txt(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));return t;}
+    private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));d.setStroke(dp(1),stroke);return d;}
+    private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+    private void gap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);buildShell();showPage("HOME");}
+    private void buildShell(){
+        LinearLayout root=vertical();root.setBackgroundColor(bg);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(20),dp(17),dp(20),dp(14));
+        LinearLayout brand=vertical();TextView logo=txt("cyberDEX",25,Color.WHITE);logo.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.addView(logo);brand.addView(txt("PLAY • DISCOVER • CONNECT",9,cyan));header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        TextView status=txt("● SYSTEM ONLINE",10,cyan);header.addView(status);root.addView(header);
+        ScrollView scroll=new ScrollView(this);content=vertical();content.setPadding(dp(18),dp(10),dp(18),dp(20));scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.setHorizontalScrollBarEnabled(false);nav=new LinearLayout(this);nav.setPadding(dp(8),dp(8),dp(8),dp(10));nav.setBackgroundColor(Color.rgb(12,17,26));hsv.addView(nav);root.addView(hsv);
+        setContentView(root);String[] tabs={"HOME","APPS","STREAM","LINUX","CONTROLS","FILES","SETTINGS"};
+        for(String tab:tabs){TextView b=txt(tab,10,tab.equals(page)?cyan:muted);b.setPadding(dp(13),dp(12),dp(13),dp(12));b.setOnClickListener(v->showPage(tab));nav.addView(b);}
     }
-    private TextView label(String value, int size, int color) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        t.setTypeface(Typeface.MONOSPACE); return t;
+    private void showPage(String p){page=p;nav.removeAllViews();String[] tabs={"HOME","APPS","STREAM","LINUX","CONTROLS","FILES","SETTINGS"};for(String tab:tabs){TextView b=txt((tab.equals(p)?"◆ ":"")+tab,10,tab.equals(p)?cyan:muted);b.setPadding(dp(13),dp(12),dp(13),dp(12));b.setOnClickListener(v->showPage(tab));nav.addView(b);}content.removeAllViews();
+        switch(p){case "HOME":home();break;case "APPS":listLaunchables(false);break;case "STREAM":streamPage();break;case "LINUX":linuxPage();break;case "CONTROLS":controlsPage();break;case "FILES":filesPage();break;default:settingsPage();}
     }
-    private Button action(String value, boolean primary, Runnable click) {
-        Button b = new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(14);
-        b.setTextColor(primary ? Color.BLACK : cyan);
-        GradientDrawable d = new GradientDrawable(); d.setColor(primary ? cyan : Color.rgb(15,31,43));
-        d.setCornerRadius(dp(3)); d.setStroke(dp(1), primary ? cyan : Color.rgb(0,130,165));
-        b.setBackground(d); b.setOnClickListener(v -> click.run()); return b;
+    private void title(String eyebrow,String heading,String desc){content.addView(txt(eyebrow,10,cyan));gap(content,5);TextView h=txt(heading,27,Color.WHITE);h.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));content.addView(h);gap(content,4);content.addView(txt(desc,12,muted));gap(content,18);}
+    private LinearLayout card(){LinearLayout c=vertical();c.setPadding(dp(16),dp(15),dp(16),dp(15));c.setBackground(shape(panel,Color.rgb(37,51,69)));content.addView(c);return c;}
+    private void home(){title("YOUR GAMING SPACE","Good evening.","Your library, Linux workspace and connected devices.");
+        LinearLayout hero=card();hero.addView(txt("GAMING HUB",10,cyan));gap(hero,7);hero.addView(txt("Your games. One place.",21,Color.WHITE));gap(hero,4);hero.addView(txt("Installed games appear here and can be launched directly.",12,muted));gap(hero,12);Button games=button("VIEW GAME LIBRARY");hero.addView(games);games.setOnClickListener(v->showPage("APPS"));gap(content,14);
+        content.addView(txt("QUICK ACCESS",12,Color.WHITE));gap(content,9);
+        quick("🐧","DEBIAN LINUX","On-demand desktop environment","LINUX");gap(content,8);
+        quick("▣","SCREEN SHARE","Find nearby devices on your Wi-Fi","STREAM");gap(content,8);
+        quick("⌘","CONTROLLER LAB","Input devices and calibration tools","CONTROLS");gap(content,8);
+        quick("▤","NETWORK STORAGE","Browse shared files on your network","FILES");gap(content,16);
+        content.addView(txt("RECENTLY USED GAMES",12,Color.WHITE));gap(content,8);listAppsInto(content,true);
     }
-    private LinearLayout card(String heading) {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(14),dp(12),dp(14),dp(12)); box.setBackground(panel());
-        TextView h=label("/// "+heading,12,amber); h.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
-        box.addView(h); return box;
+    private void quick(String icon,String name,String desc,String target){LinearLayout c=card();c.setOrientation(LinearLayout.HORIZONTAL);TextView i=txt(icon,23,cyan);c.addView(i,new LinearLayout.LayoutParams(dp(42),-2));LinearLayout labels=vertical();labels.addView(txt(name,13,Color.WHITE));labels.addView(txt(desc,10,muted));c.addView(labels,new LinearLayout.LayoutParams(0,-2,1));TextView arrow=txt("›",25,cyan);c.addView(arrow);c.setOnClickListener(v->showPage(target));}
+    private Button button(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.BLACK);b.setTextSize(12);b.setBackground(shape(cyan,cyan));return b;}
+    private List<ResolveInfo> launchables(){Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);return getPackageManager().queryIntentActivities(i,0);}
+    private void listLaunchables(boolean onlyGames){listAppsInto(content,onlyGames);}
+    private void listAppsInto(LinearLayout target,boolean onlyGames){
+        ArrayList<ResolveInfo> list=new ArrayList<>(launchables());Collections.sort(list,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));int shown=0;
+        for(ResolveInfo r:list){ActivityInfo ai=r.activityInfo;boolean game=ai.applicationInfo.category==ApplicationInfo.CATEGORY_GAME;if(onlyGames&&!game)continue;
+            LinearLayout row=vertical();row.setPadding(dp(12),dp(10),dp(12),dp(10));row.setBackground(shape(panel,Color.rgb(35,47,62)));row.setOrientation(LinearLayout.HORIZONTAL);
+            ImageView icon=new ImageView(this);icon.setImageDrawable(r.loadIcon(getPackageManager()));row.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
+            LinearLayout labels=vertical();labels.setPadding(dp(12),0,0,0);labels.addView(txt(String.valueOf(r.loadLabel(getPackageManager())),13,Color.WHITE));labels.addView(txt(ai.packageName,9,muted));row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+            row.setOnClickListener(v->{Intent launch=getPackageManager().getLaunchIntentForPackage(ai.packageName);if(launch!=null)try{startActivity(launch);}catch(Exception e){Toast.makeText(this,"Could not launch app",Toast.LENGTH_SHORT).show();}});
+            target.addView(row);gap(target,6);shown++;
+        }
+        if(shown==0)target.addView(txt(onlyGames?"No games were identified by Android yet.":"No launchable apps found.",12,muted));
     }
-    private void addGap(LinearLayout root, int h) { View v=new View(this); root.addView(v,new LinearLayout.LayoutParams(1,dp(h))); }
-
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        getWindow().setStatusBarColor(bg); getWindow().setNavigationBarColor(bg);
-        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);
-        LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18),dp(20),dp(18),dp(24)); root.setBackgroundColor(bg); scroll.addView(root);
-        TextView over=label("NIGHT CITY  //  LOCAL DISPLAY NETWORK",10,cyan); over.setLetterSpacing(.16f); root.addView(over);
-        addGap(root,12);
-        TextView title=label("cyberDEX",34,Color.WHITE); title.setTypeface(Typeface.MONOSPACE,Typeface.BOLD); root.addView(title);
-        TextView sub=label("NEURAL LINK  /  SCREEN TRANSMISSION",10,Color.LTGRAY); root.addView(sub);
-        addGap(root,18);
-        LinearLayout status=card("SYSTEM STATUS"); status.addView(label("● CORE READY     ● AES-GCM     ● H.264",11,cyan)); root.addView(status);
-        addGap(root,12);
-        LinearLayout net=card("01  /  TRANSPORT");
-        Spinner mode=new Spinner(this);
-        mode.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
-            new String[]{"AUTO  •  WI-FI / USB RNDIS","LOCAL WI-FI","USB NETWORK / RNDIS"}));
-        mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            public void onNothingSelected(android.widget.AdapterView<?> p) {}
-            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id) { transport=pos==1?"WIFI":pos==2?"USB":"AUTO"; }
-        });
-        net.addView(mode); net.addView(label("USB mode uses the Android RNDIS network interface. Cable-only data transfer is not assumed.",10,Color.LTGRAY));
-        root.addView(net); addGap(root,12);
-        LinearLayout quality=card("02  /  VIDEO PROFILE");
-        Spinner profile=new Spinner(this);
-        profile.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
-            new String[]{"LOW LATENCY  •  640 px / 24 FPS","BALANCED  •  854 px / 30 FPS","DETAIL  •  1280 px / 30 FPS"}));
-        profile.setSelection(1);
-        profile.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            public void onNothingSelected(android.widget.AdapterView<?> p) {}
-            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id) {
-                if(pos==0){maxWidth=640;fps=24;bitrate=550000;}
-                else if(pos==1){maxWidth=854;fps=30;bitrate=1000000;}
-                else{maxWidth=1280;fps=30;bitrate=1800000;}
-            }
-        });
-        quality.addView(profile); quality.addView(label("Hardware H.264 encoder • adaptive bitrate • aspect-ratio fit",10,Color.LTGRAY));
-        root.addView(quality); addGap(root,12);
-        LinearLayout run=card("03  /  SESSION");
-        run.addView(action("▶  TRANSMIT THIS SCREEN",true,()->{
-            try { MediaProjectionManager m=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);
-                startActivityForResult(m.createScreenCaptureIntent(),CAPTURE_REQUEST);
-            } catch(Exception e){ toast("Capture unavailable: "+e.getMessage()); }
-        }));
-        addGap(run,8);
-        run.addView(action("▣  OPEN RECEIVER",false,()->startActivity(new Intent(this,ReceiverActivity.class))));
-        root.addView(run); addGap(root,14);
-        TextView foot=label("CYBERDEX // PRIVATE LAN // NO CLOUD RELAY",9,Color.GRAY); foot.setGravity(Gravity.CENTER); root.addView(foot);
-        setContentView(scroll);
-    }
-
-    @Override protected void onActivityResult(int request,int result,Intent data) {
-        super.onActivityResult(request,result,data);
-        if(request!=CAPTURE_REQUEST) return;
-        if(result!=RESULT_OK || data==null){toast("Screen capture permission denied.");return;}
-        LinearLayout fields=new LinearLayout(this); fields.setOrientation(LinearLayout.VERTICAL); fields.setPadding(dp(20),dp(8),dp(20),0);
-        EditText host=new EditText(this); host.setSingleLine(true); host.setHint("Receiver IP address"); host.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-        EditText pin=new EditText(this); pin.setSingleLine(true); pin.setHint("6-digit pairing PIN"); pin.setInputType(InputType.TYPE_CLASS_NUMBER);
-        fields.addView(host); fields.addView(pin);
-        new AlertDialog.Builder(this).setTitle("ESTABLISH LINK").setMessage("Open Receiver on the other device. Enter its IP and pairing PIN.")
-            .setView(fields).setNegativeButton("CANCEL",null).setPositiveButton("CONNECT",(d,w)->{
-                String h=host.getText().toString().trim(), p=pin.getText().toString().trim();
-                if(h.isEmpty()||p.length()!=6){toast("Enter a valid IP and 6-digit PIN.");return;}
-                Intent s=new Intent(this,SenderService.class);
-                s.putExtra(SenderService.EXTRA_RESULT_CODE,result); s.putExtra(SenderService.EXTRA_DATA,data);
-                s.putExtra(SenderService.EXTRA_HOST,h); s.putExtra(SenderService.EXTRA_PIN,p);
-                s.putExtra(SenderService.EXTRA_BITRATE,bitrate); s.putExtra(SenderService.EXTRA_MAX_WIDTH,maxWidth); s.putExtra(SenderService.EXTRA_FPS,fps);
-                if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(s); else startService(s);
-                toast("Starting transmission…");
-            }).show();
-    }
-    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private void streamPage(){title("NEARBY DEVICES","Screen sharing","Discover receivers on the same local Wi-Fi. No manual IP or port entry.");
+        LinearLayout c=card();c.addView(txt("DISCOVERY",11,cyan));gap(c,6);c.addView(txt("Nearby device discovery and multi-quality streaming are being rebuilt as a separate low-latency service. The old TCP sender/receiver is not used by this launcher.",12,Color.WHITE));gap(c,12);c.addView(txt("Planned profiles: Low latency • Balanced • High quality",11,muted));}
+    private void linuxPage(){title("DESKTOP ENVIRONMENT","Debian Linux","Start only when needed to keep Android memory available.");
+        LinearLayout c=card();c.addView(txt("LINUX RUNTIME",11,cyan));gap(c,6);c.addView(txt("The integrated Debian runtime, desktop session, app store and package provisioning are not installed in this build yet. This screen is the launcher entry point; it does not pretend Linux is running.",12,Color.WHITE));}
+    private void controlsPage(){title("INPUT DEVICES","Controller lab","External gamepads, keyboard and mouse.");
+        LinearLayout c=card();c.addView(txt("DEVICE TEST",11,cyan));gap(c,6);c.addView(txt("Android input-device detection and live button/axis testing will be connected here. Dead-zone tuning, vibration and LED control depend on each controller exposing those features.",12,Color.WHITE));}
+    private void filesPage(){title("LOCAL NETWORK","Network storage","Access shared folders from other devices over Wi-Fi.");
+        LinearLayout c=card();c.addView(txt("NETWORK BROWSER",11,cyan));gap(c,6);c.addView(txt("SMB/WebDAV discovery and authenticated browsing are not connected yet. No files are uploaded or copied in the background.",12,Color.WHITE));}
+    private void settingsPage(){title("PERSONALIZE","Settings","Tune the launcher experience.");
+        LinearLayout c=card();c.addView(txt("APPEARANCE",11,cyan));gap(c,7);c.addView(txt("SteamOS-inspired dark interface • adaptive layout • cyan accent",12,Color.WHITE));}
 }
