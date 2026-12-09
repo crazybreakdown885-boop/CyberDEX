@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
     private final int bg=Color.rgb(7,10,16), panel=Color.rgb(17,24,35), cyan=Color.rgb(72,220,255), muted=Color.rgb(148,163,184);
     private LinearLayout content, nav;
     private String page="HOME";
-    private TextView inputStatus;
+    private TextView inputStatus;\n    private NearbyDiscovery nearby;\n    private LinearLayout peerList;\n    private TextView discoveryStatus;
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private TextView txt(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));return t;}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));d.setStroke(dp(1),stroke);return d;}
@@ -62,8 +62,22 @@ public class MainActivity extends Activity {
         }
         if(shown==0)target.addView(txt(onlyGames?"No games were identified by Android yet.":"No launchable apps found.",12,muted));
     }
-    private void streamPage(){title("NEARBY DEVICES","Screen sharing","Discover receivers on the same local Wi-Fi. No manual IP or port entry.");
-        LinearLayout c=card();c.addView(txt("DISCOVERY",11,cyan));gap(c,6);c.addView(txt("Nearby device discovery and multi-quality streaming are being rebuilt as a separate low-latency service. The old TCP sender/receiver is not used by this launcher.",12,Color.WHITE));gap(c,12);c.addView(txt("Planned profiles: Low latency • Balanced • High quality",11,muted));}
+    private void streamPage(){title("NEARBY DEVICES","Screen sharing","Find CyberDEX receivers on this Wi-Fi network.");
+        LinearLayout c=card();c.addView(txt("LOCAL NETWORK DISCOVERY",11,cyan));gap(c,6);
+        discoveryStatus=txt("Searching for devices advertising the CyberDEX receiver service…",12,Color.WHITE);c.addView(discoveryStatus);gap(c,10);
+        Button scan=button("SCAN AGAIN");c.addView(scan);gap(c,10);peerList=vertical();c.addView(peerList);
+        scan.setOnClickListener(v->{if(nearby!=null)nearby.stop();peerList.removeAllViews();discoveryStatus.setText("Searching on local Wi-Fi…");startDiscovery();});
+        LinearLayout q=card();q.addView(txt("STREAM QUALITY",11,cyan));gap(q,6);
+        RadioGroup rg=new RadioGroup(this);String[] modes={"Low latency • 480p / 30 FPS","Balanced • 720p / 30 FPS","High quality • 1080p / 60 FPS"};for(String mode:modes){RadioButton rb=new RadioButton(this);rb.setText(mode);rb.setTextColor(Color.WHITE);rg.addView(rb);}rg.check(rg.getChildAt(1).getId());q.addView(rg);
+        gap(content,10);content.addView(txt("Discovery uses Android mDNS/DNS-SD. A receiver must advertise _cyberdex._tcp on the same LAN. Video transport and receiver handshake are not yet wired to this peer list.",10,muted));
+        startDiscovery();
+    }
+    private void startDiscovery(){if(nearby!=null)nearby.stop();nearby=new NearbyDiscovery(this,new NearbyDiscovery.Listener(){
+        public void onPeers(java.util.List<NearbyDiscovery.Peer> peers){runOnUiThread(()->{if(peerList==null)return;peerList.removeAllViews();if(peers.isEmpty()){peerList.addView(txt("No compatible receiver found yet.",11,muted));}for(NearbyDiscovery.Peer p:peers){TextView row=txt("▣  "+p.name+"\\n"+p.host+":"+p.port,13,Color.WHITE);row.setPadding(dp(10),dp(9),dp(10),dp(9));row.setBackground(shape(Color.rgb(25,37,50),cyan));peerList.addView(row);gap(peerList,6);}discoveryStatus.setText(peers.size()+" nearby receiver(s) found");});}
+        public void onError(String message){runOnUiThread(()->{if(discoveryStatus!=null)discoveryStatus.setText(message);});}
+    });try{nearby.start();}catch(Exception e){discoveryStatus.setText("Wi-Fi discovery unavailable: "+e.getMessage());}}
+    @Override protected void onPause(){super.onPause();if(nearby!=null)nearby.stop();}
+    @Override protected void onDestroy(){if(nearby!=null)nearby.stop();super.onDestroy();}
     private void linuxPage(){title("DESKTOP ENVIRONMENT","Debian Linux","Start only when needed to keep Android memory available.");
         LinearLayout c=card();c.addView(txt("LINUX RUNTIME",11,cyan));gap(c,6);c.addView(txt("The integrated Debian runtime, desktop session, app store and package provisioning are not installed in this build yet. This screen is the launcher entry point; it does not pretend Linux is running.",12,Color.WHITE));}
     private void controlsPage(){title("INPUT DEVICES","Controller lab","External gamepads, keyboard and mouse."); LinearLayout c=card(); c.addView(txt("CONNECTED INPUT DEVICES",11,cyan)); gap(c,8); int[] ids=android.view.InputDevice.getDeviceIds(); if(ids.length==0)c.addView(txt("No external input device detected.",12,muted)); for(int id:ids){android.view.InputDevice d=android.view.InputDevice.getDevice(id); if(d!=null)c.addView(txt(d.getName()+" • "+d.getSources(),12,Color.WHITE));} gap(content,10); LinearLayout t=card(); t.addView(txt("LIVE INPUT MONITOR",11,cyan)); gap(t,6); inputStatus=txt("Press a gamepad button or move an analog stick.",12,Color.WHITE); t.addView(inputStatus); gap(content,8); Button vib=button("TEST VIBRATION"); content.addView(vib); vib.setOnClickListener(v->{Vibrator vb=(Vibrator)getSystemService(VIBRATOR_SERVICE); if(vb!=null&&vb.hasVibrator()){if(android.os.Build.VERSION.SDK_INT>=26)vb.vibrate(android.os.VibrationEffect.createOneShot(180,100));else vb.vibrate(180);}else Toast.makeText(this,"Vibration unavailable",Toast.LENGTH_SHORT).show();}); gap(content,8); content.addView(txt("Dead-zone tuning and LED control require controller-specific protocols and are not exposed by every gamepad.",10,muted));}
