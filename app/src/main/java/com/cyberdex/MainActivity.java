@@ -32,45 +32,60 @@ public class MainActivity extends Activity {
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private void gap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);buildShell();showPage("HOME");}
+    private boolean wide(){return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE || getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density>=650;}
     private void buildShell(){
-        LinearLayout root=vertical();root.setBackgroundColor(bg);
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(20),dp(17),dp(20),dp(14));
-        LinearLayout brand=vertical();TextView logo=txt("cyberDEX",25,Color.WHITE);logo.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.addView(logo);brand.addView(txt("PLAY • DISCOVER • CONNECT",9,cyan));header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        TextView status=txt("● SYSTEM ONLINE",10,cyan);header.addView(status);root.addView(header);
-        ScrollView scroll=new ScrollView(this);content=vertical();content.setPadding(dp(18),dp(10),dp(18),dp(20));scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.setHorizontalScrollBarEnabled(false);nav=new LinearLayout(this);nav.setPadding(dp(8),dp(8),dp(8),dp(10));nav.setBackgroundColor(Color.rgb(12,17,26));hsv.addView(nav);root.addView(hsv);
-        setContentView(root);String[] tabs={"HOME","APPS","STREAM","LINUX","CONTROLS","FILES","SETTINGS"};
-        for(String tab:tabs){TextView b=txt(tab,10,tab.equals(page)?cyan:muted);b.setPadding(dp(13),dp(12),dp(13),dp(12));b.setOnClickListener(v->showPage(tab));nav.addView(b);}
+        LinearLayout root=vertical();
+        GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(4,34,38),Color.rgb(7,15,25),Color.rgb(25,8,34),Color.rgb(3,7,13)});
+        root.setBackground(backdrop);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(22),dp(15),dp(22),dp(10));
+        LinearLayout brand=vertical();TextView logo=txt("cyberDEX",27,Color.WHITE);logo.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.addView(logo);brand.addView(txt("GAMING HUB  •  PLAY / DISCOVER / CONNECT",9,cyan));header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        TextView status=txt("● ONLINE",10,Color.rgb(93,235,190));status.setPadding(dp(10),dp(7),dp(10),dp(7));status.setBackground(shape(Color.argb(48,75,220,190),Color.argb(90,75,220,190)));header.addView(status);root.addView(header);
+        HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.setHorizontalScrollBarEnabled(false);nav=new LinearLayout(this);nav.setPadding(dp(12),dp(5),dp(12),dp(10));hsv.addView(nav);root.addView(hsv);
+        View line=new View(this);line.setBackgroundColor(Color.argb(55,170,220,225));root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+        ScrollView scroll=new ScrollView(this);content=vertical();content.setPadding(dp(20),dp(16),dp(20),dp(24));scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(root);showPage("HOME");
     }
-    private void showPage(String p){page=p;nav.removeAllViews();String[] tabs={"HOME","APPS","STREAM","LINUX","CONTROLS","FILES","SETTINGS"};for(String tab:tabs){TextView b=txt((tab.equals(p)?"◆ ":"")+tab,10,tab.equals(p)?cyan:muted);b.setPadding(dp(13),dp(12),dp(13),dp(12));b.setOnClickListener(v->showPage(tab));nav.addView(b);}content.removeAllViews();
+    private void showPage(String p){page=p;nav.removeAllViews();String[] tabs={"HOME","APPS","STREAM","LINUX","CONTROLS","FILES","SETTINGS"};for(String tab:tabs){LinearLayout item=vertical();TextView b=txt(tab.equals(p)?tab+"  ●":tab,11,tab.equals(p)?Color.WHITE:Color.rgb(158,177,188));b.setTypeface(Typeface.create("sans-serif",tab.equals(p)?Typeface.BOLD:Typeface.NORMAL));b.setPadding(dp(15),dp(11),dp(15),dp(11));if(tab.equals(p))b.setBackground(shape(Color.argb(65,30,190,170),Color.argb(170,45,210,190)));b.setOnClickListener(v->showPage(tab));nav.addView(b);gap(nav,0);}content.removeAllViews();
         switch(p){case "HOME":home();break;case "APPS":listLaunchables(false);break;case "STREAM":streamPage();break;case "LINUX":linuxPage();break;case "CONTROLS":controlsPage();break;case "FILES":filesPage();break;default:settingsPage();}
     }
     private void title(String eyebrow,String heading,String desc){content.addView(txt(eyebrow,10,cyan));gap(content,5);TextView h=txt(heading,27,Color.WHITE);h.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));content.addView(h);gap(content,4);content.addView(txt(desc,12,muted));gap(content,18);}
-    private LinearLayout card(){LinearLayout c=vertical();c.setPadding(dp(16),dp(15),dp(16),dp(15));c.setBackground(shape(panel,Color.rgb(37,51,69)));content.addView(c);return c;}
-    private void home(){title("YOUR GAMING SPACE","Good evening.","Your library, Linux workspace and connected devices."); android.app.ActivityManager.MemoryInfo mi=new android.app.ActivityManager.MemoryInfo(); ((android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi); LinearLayout stats=card(); stats.setOrientation(LinearLayout.HORIZONTAL); stats.addView(txt(String.format(java.util.Locale.US,"%.1f GB RAM FREE",mi.availMem/1073741824.0),12,cyan),new LinearLayout.LayoutParams(0,-2,1)); stats.addView(txt(mi.lowMemory?"LOW MEMORY":"MEMORY OK",10,muted)); gap(content,10);
-        LinearLayout hero=card();hero.addView(txt("GAMING HUB",10,cyan));gap(hero,7);hero.addView(txt("Your games. One place.",21,Color.WHITE));gap(hero,4);hero.addView(txt("Installed games appear here and can be launched directly.",12,muted));gap(hero,12);Button games=button("VIEW GAME LIBRARY");hero.addView(games);games.setOnClickListener(v->showPage("APPS"));gap(content,14);
-        content.addView(txt("QUICK ACCESS",12,Color.WHITE));gap(content,9);
-        quick("🐧","DEBIAN LINUX","On-demand desktop environment","LINUX");gap(content,8);
-        quick("▣","SCREEN SHARE","Find nearby devices on your Wi-Fi","STREAM");gap(content,8);
-        quick("⌘","CONTROLLER LAB","Input devices and calibration tools","CONTROLS");gap(content,8);
-        quick("▤","NETWORK STORAGE","Browse shared files on your network","FILES");gap(content,16);
-        content.addView(txt("RECENTLY USED GAMES",12,Color.WHITE));gap(content,8);listAppsInto(content,true);
+    private LinearLayout card(){LinearLayout c=vertical();c.setPadding(dp(16),dp(15),dp(16),dp(15));GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.argb(210,12,66,65),Color.argb(218,16,27,43),Color.argb(210,42,17,52)});d.setCornerRadius(dp(22));d.setStroke(dp(1),Color.argb(90,145,195,200));c.setBackground(d);content.addView(c);return c;}
+    private LinearLayout tileGrid(){LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);return grid;}
+    private void addTile(LinearLayout grid,View tile,int index){LinearLayout row;if(index%2==0){row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);grid.addView(row);grid.setTag(row);}else{row=(LinearLayout)grid.getTag();}LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(tile,lp);}
+    private void home(){
+        title("WELCOME BACK","Your gaming space","Your library, apps and connected devices.");
+        android.app.ActivityManager.MemoryInfo mi=new android.app.ActivityManager.MemoryInfo();((android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
+        LinearLayout stats=card();stats.setOrientation(LinearLayout.HORIZONTAL);stats.addView(txt(String.format(java.util.Locale.US,"%.1f GB RAM FREE",mi.availMem/1073741824.0),12,cyan),new LinearLayout.LayoutParams(0,-2,1));stats.addView(txt(mi.lowMemory?"LOW MEMORY":"SYSTEM READY",10,Color.rgb(105,226,180)));gap(content,14);
+        content.addView(txt("QUICK ACCESS",12,Color.WHITE));gap(content,6);
+        LinearLayout shortcuts=tileGrid();content.addView(shortcuts);LinearLayout first=new LinearLayout(this);first.setOrientation(LinearLayout.HORIZONTAL);shortcuts.addView(first);
+        addQuickTile(first,"🐧","LINUX DESKTOP","Debian on demand","LINUX");addQuickTile(first,"⌁","SCREEN SHARE","Nearby devices","STREAM");
+        LinearLayout second=new LinearLayout(this);second.setOrientation(LinearLayout.HORIZONTAL);shortcuts.addView(second);
+        addQuickTile(second,"⌘","CONTROLLER LAB","Gamepad settings","CONTROLS");addQuickTile(second,"▤","NETWORK FILES","Wi-Fi storage","FILES");
+        gap(content,18);content.addView(txt("YOUR GAMES",15,Color.WHITE));gap(content,8);listAppsInto(content,true);
     }
-    private void quick(String icon,String name,String desc,String target){LinearLayout c=card();c.setOrientation(LinearLayout.HORIZONTAL);TextView i=txt(icon,23,cyan);c.addView(i,new LinearLayout.LayoutParams(dp(42),-2));LinearLayout labels=vertical();labels.addView(txt(name,13,Color.WHITE));labels.addView(txt(desc,10,muted));c.addView(labels,new LinearLayout.LayoutParams(0,-2,1));TextView arrow=txt("›",25,cyan);c.addView(arrow);c.setOnClickListener(v->showPage(target));}
+    private void addQuickTile(LinearLayout row,String icon,String name,String desc,String target){LinearLayout c=vertical();c.setPadding(dp(15),dp(14),dp(12),dp(14));c.setBackground(shape(Color.argb(185,11,39,48),Color.argb(95,91,177,183)));TextView glyph=txt(icon,23,cyan);c.addView(glyph);gap(c,7);c.addView(txt(name,12,Color.WHITE));c.addView(txt(desc,10,muted));c.setOnClickListener(v->showPage(target));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(c,lp);}
+    
+    private void quick(String icon,String name,String desc,String target){LinearLayout c=card();c.setOrientation(LinearLayout.HORIZONTAL);TextView i=txt(icon,23,cyan);c.addView(i,new LinearLayout.LayoutParams(dp(42),-2));LinearLayout labels=vertical();labels.addView(txt(name,13,Color.WHITE));labels.addView(txt(desc,10,muted));c.addView(labels,new LinearLayout.LayoutParams(0,-2,1));c.addView(txt("›",25,cyan));c.setOnClickListener(v->showPage(target));}
+    
     private Button button(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.BLACK);b.setTextSize(12);b.setBackground(shape(cyan,cyan));return b;}
     private List<ResolveInfo> launchables(){Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);return getPackageManager().queryIntentActivities(i,0);}
     private void listLaunchables(boolean onlyGames){listAppsInto(content,onlyGames);}
     private void listAppsInto(LinearLayout target,boolean onlyGames){
-        ArrayList<ResolveInfo> list=new ArrayList<>(launchables());Collections.sort(list,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));int shown=0;
+        ArrayList<ResolveInfo> list=new ArrayList<>(launchables());Collections.sort(list,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));
+        int shown=0;LinearLayout row=null;boolean two=wide();
         for(ResolveInfo r:list){ActivityInfo ai=r.activityInfo;boolean game=ai.applicationInfo.category==ApplicationInfo.CATEGORY_GAME;if(onlyGames&&!game)continue;
-            LinearLayout row=vertical();row.setPadding(dp(12),dp(10),dp(12),dp(10));row.setBackground(shape(panel,Color.rgb(35,47,62)));row.setOrientation(LinearLayout.HORIZONTAL);
-            ImageView icon=new ImageView(this);icon.setImageDrawable(r.loadIcon(getPackageManager()));row.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
-            LinearLayout labels=vertical();labels.setPadding(dp(12),0,0,0);labels.addView(txt(String.valueOf(r.loadLabel(getPackageManager())),13,Color.WHITE));labels.addView(txt(ai.packageName,9,muted));row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-            row.setOnClickListener(v->{Intent launch=getPackageManager().getLaunchIntentForPackage(ai.packageName);if(launch!=null)try{startActivity(launch);}catch(Exception e){Toast.makeText(this,"Could not launch app",Toast.LENGTH_SHORT).show();}});
-            target.addView(row);gap(target,6);shown++;
+            LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(13),dp(13),dp(10),dp(13));
+            GradientDrawable gd=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.argb(205,10,58,59),Color.argb(220,18,27,42),Color.argb(205,42,17,48)});gd.setCornerRadius(dp(20));gd.setStroke(dp(1),Color.argb(90,125,170,180));tile.setBackground(gd);
+            ImageView icon=new ImageView(this);icon.setImageDrawable(r.loadIcon(getPackageManager()));tile.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
+            LinearLayout labels=vertical();labels.setPadding(dp(12),0,0,0);TextView name=txt(String.valueOf(r.loadLabel(getPackageManager())),13,Color.WHITE);name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(name);labels.addView(txt(game?"GAME":"APP",9,Color.rgb(81,218,186)));tile.addView(labels,new LinearLayout.LayoutParams(0,-2,1));tile.addView(txt("•••",12,muted));
+            tile.setOnClickListener(v->{Intent launch=getPackageManager().getLaunchIntentForPackage(ai.packageName);if(launch!=null)try{startActivity(launch);}catch(Exception e){Toast.makeText(this,"Could not launch app",Toast.LENGTH_SHORT).show();}});
+            if(!two){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);target.addView(tile,lp);}else{if(shown%2==0){row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);target.addView(row);}LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(tile,lp);}
+            shown++;
         }
-        if(shown==0)target.addView(txt(onlyGames?"No games were identified by Android yet.":"No launchable apps found.",12,muted));
+        if(shown==0)target.addView(txt(onlyGames?"No games identified yet. Open APPS to browse installed apps.":"No launchable apps found.",12,muted));
+        if(two&&shown%2==1&&row!=null){View spacer=new View(this);row.addView(spacer,new LinearLayout.LayoutParams(0,dp(1),1));}
     }
+    
     private void streamPage(){title("NEARBY DEVICES","Screen sharing","Receiver and transmitter connected over local Wi-Fi or USB network.");
         Button receiver=button("USE THIS DEVICE AS RECEIVER");content.addView(receiver);receiver.setOnClickListener(v->startActivity(new Intent(this,ReceiverActivity.class)));gap(content,10);
         LinearLayout c=card();c.addView(txt("DEVICES FOUND AUTOMATICALLY",11,cyan));gap(c,6);
