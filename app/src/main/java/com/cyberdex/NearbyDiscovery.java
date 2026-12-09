@@ -40,7 +40,7 @@ public final class NearbyDiscovery {
                     }
                 });
             }
-            public void onServiceLost(NsdServiceInfo info){synchronized(peers){peers.removeIf(p->p.name.equals(info.getServiceName()));}listener.onPeers(snapshot());}
+            public void onServiceLost(NsdServiceInfo info){synchronized(peers){for(int i=peers.size()-1;i>=0;i--){if(peers.get(i).name.equals(info.getServiceName()))peers.remove(i);}}listener.onPeers(snapshot());}
             public void onDiscoveryStopped(String type){}
             public void onStartDiscoveryFailed(String type,int e){stop();listener.onError("Falha ao iniciar descoberta local ("+e+")");}
             public void onStopDiscoveryFailed(String type,int e){stop();listener.onError("Falha ao encerrar descoberta ("+e+")");}
