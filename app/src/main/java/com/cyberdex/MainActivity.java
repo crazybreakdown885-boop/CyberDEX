@@ -1,6 +1,7 @@
 package com.cyberdex;
 
 import android.app.*;
+import android.os.Vibrator;
 import android.content.*;
 import android.content.pm.*;
 import android.graphics.Color;
@@ -15,6 +16,7 @@ public class MainActivity extends Activity {
     private final int bg=Color.rgb(7,10,16), panel=Color.rgb(17,24,35), cyan=Color.rgb(72,220,255), muted=Color.rgb(148,163,184);
     private LinearLayout content, nav;
     private String page="HOME";
+    private TextView inputStatus;
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private TextView txt(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));return t;}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));d.setStroke(dp(1),stroke);return d;}
@@ -36,7 +38,7 @@ public class MainActivity extends Activity {
     }
     private void title(String eyebrow,String heading,String desc){content.addView(txt(eyebrow,10,cyan));gap(content,5);TextView h=txt(heading,27,Color.WHITE);h.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));content.addView(h);gap(content,4);content.addView(txt(desc,12,muted));gap(content,18);}
     private LinearLayout card(){LinearLayout c=vertical();c.setPadding(dp(16),dp(15),dp(16),dp(15));c.setBackground(shape(panel,Color.rgb(37,51,69)));content.addView(c);return c;}
-    private void home(){title("YOUR GAMING SPACE","Good evening.","Your library, Linux workspace and connected devices.");
+    private void home(){title("YOUR GAMING SPACE","Good evening.","Your library, Linux workspace and connected devices."); android.app.ActivityManager.MemoryInfo mi=new android.app.ActivityManager.MemoryInfo(); ((android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi); LinearLayout stats=card(); stats.setOrientation(LinearLayout.HORIZONTAL); stats.addView(txt(String.format(java.util.Locale.US,"%.1f GB RAM FREE",mi.availMem/1073741824.0),12,cyan),new LinearLayout.LayoutParams(0,-2,1)); stats.addView(txt(mi.lowMemory?"LOW MEMORY":"MEMORY OK",10,muted)); gap(content,10);
         LinearLayout hero=card();hero.addView(txt("GAMING HUB",10,cyan));gap(hero,7);hero.addView(txt("Your games. One place.",21,Color.WHITE));gap(hero,4);hero.addView(txt("Installed games appear here and can be launched directly.",12,muted));gap(hero,12);Button games=button("VIEW GAME LIBRARY");hero.addView(games);games.setOnClickListener(v->showPage("APPS"));gap(content,14);
         content.addView(txt("QUICK ACCESS",12,Color.WHITE));gap(content,9);
         quick("🐧","DEBIAN LINUX","On-demand desktop environment","LINUX");gap(content,8);
@@ -64,10 +66,12 @@ public class MainActivity extends Activity {
         LinearLayout c=card();c.addView(txt("DISCOVERY",11,cyan));gap(c,6);c.addView(txt("Nearby device discovery and multi-quality streaming are being rebuilt as a separate low-latency service. The old TCP sender/receiver is not used by this launcher.",12,Color.WHITE));gap(c,12);c.addView(txt("Planned profiles: Low latency • Balanced • High quality",11,muted));}
     private void linuxPage(){title("DESKTOP ENVIRONMENT","Debian Linux","Start only when needed to keep Android memory available.");
         LinearLayout c=card();c.addView(txt("LINUX RUNTIME",11,cyan));gap(c,6);c.addView(txt("The integrated Debian runtime, desktop session, app store and package provisioning are not installed in this build yet. This screen is the launcher entry point; it does not pretend Linux is running.",12,Color.WHITE));}
-    private void controlsPage(){title("INPUT DEVICES","Controller lab","External gamepads, keyboard and mouse.");
-        LinearLayout c=card();c.addView(txt("DEVICE TEST",11,cyan));gap(c,6);c.addView(txt("Android input-device detection and live button/axis testing will be connected here. Dead-zone tuning, vibration and LED control depend on each controller exposing those features.",12,Color.WHITE));}
-    private void filesPage(){title("LOCAL NETWORK","Network storage","Access shared folders from other devices over Wi-Fi.");
-        LinearLayout c=card();c.addView(txt("NETWORK BROWSER",11,cyan));gap(c,6);c.addView(txt("SMB/WebDAV discovery and authenticated browsing are not connected yet. No files are uploaded or copied in the background.",12,Color.WHITE));}
+    private void controlsPage(){title("INPUT DEVICES","Controller lab","External gamepads, keyboard and mouse."); LinearLayout c=card(); c.addView(txt("CONNECTED INPUT DEVICES",11,cyan)); gap(c,8); int[] ids=android.view.InputDevice.getDeviceIds(); if(ids.length==0)c.addView(txt("No external input device detected.",12,muted)); for(int id:ids){android.view.InputDevice d=android.view.InputDevice.getDevice(id); if(d!=null)c.addView(txt(d.getName()+" • "+d.getSources(),12,Color.WHITE));} gap(content,10); LinearLayout t=card(); t.addView(txt("LIVE INPUT MONITOR",11,cyan)); gap(t,6); inputStatus=txt("Press a gamepad button or move an analog stick.",12,Color.WHITE); t.addView(inputStatus); gap(content,8); Button vib=button("TEST VIBRATION"); content.addView(vib); vib.setOnClickListener(v->{Vibrator vb=(Vibrator)getSystemService(VIBRATOR_SERVICE); if(vb!=null&&vb.hasVibrator()){if(android.os.Build.VERSION.SDK_INT>=26)vb.vibrate(android.os.VibrationEffect.createOneShot(180,100));else vb.vibrate(180);}else Toast.makeText(this,"Vibration unavailable",Toast.LENGTH_SHORT).show();}); gap(content,8); content.addView(txt("Dead-zone tuning and LED control require controller-specific protocols and are not exposed by every gamepad.",10,muted));}
+    @Override public boolean onGenericMotionEvent(android.view.MotionEvent e){if(inputStatus!=null)inputStatus.setText("AXIS X="+e.getX()+"  Y="+e.getY()+"  SOURCE="+e.getSource());return super.onGenericMotionEvent(e);}
+    @Override public boolean onKeyDown(int key,android.view.KeyEvent e){if(inputStatus!=null)inputStatus.setText("KEY DOWN: "+e.getKeyCode()+" / "+e.getDisplayLabel());return super.onKeyDown(key,e);}
+    @Override public boolean onKeyUp(int key,android.view.KeyEvent e){if(inputStatus!=null)inputStatus.setText("KEY UP: "+e.getKeyCode());return super.onKeyUp(key,e);}
+    private void filesPage(){title("STORAGE","File browser","Open internal, SD-card and USB folders."); LinearLayout c=card(); c.addView(txt("ANDROID STORAGE ACCESS",11,cyan)); gap(c,6); c.addView(txt("Use Android's secure folder picker to grant CyberDEX access to a folder on internal storage, SD card or USB storage.",12,Color.WHITE)); gap(content,10); Button b=button("CHOOSE STORAGE FOLDER"); content.addView(b); b.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION); startActivityForResult(i,410);}); gap(content,10); content.addView(txt("SMB/WebDAV network shares still require a dedicated client module; they are not represented as available yet.",10,muted));}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data); if(request==410&&result==RESULT_OK&&data!=null){getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION); Toast.makeText(this,"Storage folder connected",Toast.LENGTH_LONG).show();}}
     private void settingsPage(){title("PERSONALIZE","Settings","Tune the launcher experience.");
         LinearLayout c=card();c.addView(txt("APPEARANCE",11,cyan));gap(c,7);c.addView(txt("SteamOS-inspired dark interface • adaptive layout • cyan accent",12,Color.WHITE));}
 }
