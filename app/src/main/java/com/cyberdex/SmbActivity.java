@@ -20,7 +20,7 @@ public final class SmbActivity extends Activity {
     private LinearLayout listing;
     private TextView status;
     private String currentPath="";
-    private volatile byte[] pending;
+    private volatile String pendingUrl;
     private String pendingName;
     private CIFSContext context;
     private final int SAVE=73;
