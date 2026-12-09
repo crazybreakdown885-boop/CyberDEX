@@ -28,6 +28,7 @@ public final class LinuxAppsActivity extends Activity {
         add(list,"STOP XFCE DESKTOP","vncserver -kill :1");
         add(list,"ARCHIVE TOOLS","apt install -y unzip zip p7zip-full");
         Button ide=new Button(this);ide.setText("OPEN VS CODE WEB IDE IN CYBERDEX");root.addView(ide);ide.setOnClickListener(v->startActivity(new android.content.Intent(this,LinuxWebActivity.class)));
+        Button discord=new Button(this);discord.setText("OPEN DISCORD WEB IN CYBERDEX");root.addView(discord);discord.setOnClickListener(v->{android.content.Intent i=new android.content.Intent(this,LinuxWebActivity.class);i.putExtra("url","https://discord.com/app");startActivity(i);});
         Button terminal=new Button(this);terminal.setText("OPEN LINUX TERMINAL");root.addView(terminal);terminal.setOnClickListener(v->startActivity(new android.content.Intent(this,LinuxTerminalActivity.class)));
         setContentView(root);
     }
