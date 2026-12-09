@@ -36,3 +36,14 @@ jobs:
         with:
           generate_release_notes: true
           files: app/build/outputs/apk/debug/*.apk
+      - name: Publish cyberDEX 0.11.0 integration APK
+        if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-v0.11.0]')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.11.0-integration-preview
+          target_commitish: main
+          name: cyberDEX 0.11.0 — Integration Preview
+          prerelease: true
+          generate_release_notes: true
+          overwrite_files: true
+          files: app/build/outputs/apk/debug/*.apk
