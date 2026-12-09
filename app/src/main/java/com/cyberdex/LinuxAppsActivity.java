@@ -1,0 +1,31 @@
+package com.cyberdex;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.graphics.Color;
+import android.view.View;
+import android.widget.*;
+import java.io.*;
+
+/** Small Debian package catalog backed by apt inside the app's PRoot rootfs. */
+public final class LinuxAppsActivity extends Activity {
+    private LinuxRuntime runtime; private TextView output; private LinearLayout root; private Process process; private BufferedWriter stdin;
+    @Override public void onCreate(Bundle b){super.onCreate(b);runtime=new LinuxRuntime(this);getWindow().setStatusBarColor(Color.rgb(7,10,16));getWindow().setNavigationBarColor(Color.rgb(7,10,16));
+        root=new LinearLayout(this);root.setOrientation(1);root.setPadding(16,14,16,14);root.setBackgroundColor(Color.rgb(7,10,16));
+        TextView h=new TextView(this);h.setText("cyberDEX  /  LINUX APP CATALOG");h.setTextColor(Color.rgb(72,220,255));h.setTextSize(18);root.addView(h);
+        TextView note=new TextView(this);note.setText("Packages install into the Debian ARM64 environment. Internet and free storage are required.");note.setTextColor(Color.LTGRAY);note.setTextSize(12);root.addView(note);
+        ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        output=new TextView(this);output.setTextColor(Color.WHITE);output.setTextSize(11);output.setText("Ready. Install a package below.");root.addView(output,new LinearLayout.LayoutParams(-1,120));
+        add(list,"UPDATE PACKAGE LIST","apt update");
+        add(list,"ESSENTIAL TOOLS • htop, git, nano, Python","apt install -y htop git nano python3 python3-pip");
+        add(list,"WEB BROWSER • Chromium","apt install -y chromium");
+        add(list,"LIGHT DESKTOP • XFCE + VNC SERVER","apt install -y xfce4 xfce4-terminal dbus-x11 tigervnc-standalone-server");
+        add(list,"DEVELOPER TOOLS • compiler, make, cmake","apt install -y build-essential cmake");
+        add(list,"ARCHIVE TOOLS","apt install -y unzip zip p7zip-full");
+        Button terminal=new Button(this);terminal.setText("OPEN LINUX TERMINAL");root.addView(terminal);terminal.setOnClickListener(v->startActivity(new android.content.Intent(this,LinuxTerminalActivity.class)));
+        setContentView(root);
+    }
+    private void add(LinearLayout list,String title,String cmd){Button b=new Button(this);b.setText(title);b.setAllCaps(false);list.addView(b);b.setOnClickListener(v->run(cmd));}
+    private void run(String cmd){if(!runtime.isInstalled()){output.setText("Install Debian first from the Linux page.");return;}try{if(process==null||!process.isAlive()){process=runtime.startShell();stdin=new BufferedWriter(new OutputStreamWriter(process.getOutputStream()));new Thread(()->{try(BufferedReader r=new BufferedReader(new InputStreamReader(process.getInputStream()))){String line;while((line=r.readLine())!=null){String x=line;runOnUiThread(()->output.append("\\n"+x));}}catch(Exception ignored){}},"cdx-app-catalog-output").start();}stdin.write(cmd);stdin.newLine();stdin.flush();output.setText("Running: "+cmd);}catch(Exception e){output.setText("Could not run command: "+e.getMessage());}}
+    @Override protected void onDestroy(){if(process!=null)process.destroy();super.onDestroy();}
+}
