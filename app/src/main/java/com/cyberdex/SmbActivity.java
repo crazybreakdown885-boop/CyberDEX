@@ -56,4 +56,4 @@ public final class SmbActivity extends Activity {
         }catch(Exception e){String msg=e.getMessage();runOnUiThread(()->status.setText("Upload failed: "+msg));}},"cyberdex-smb-upload").start();
     }
     @Override protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==PICK_UPLOAD&&c==RESULT_OK&&d!=null&&context!=null){uploadToShare(d.getData());return;}if(r==SAVE&&c==RESULT_OK&&d!=null&&pendingUrl!=null){final String url=pendingUrl,name=pendingName;final android.net.Uri dest=d.getData();final CIFSContext ctx=context;status.setText("Downloading "+name+"…");new Thread(()->{try(SmbFile f=new SmbFile(url,ctx);InputStream in=f.openInputStream();OutputStream out=getContentResolver().openOutputStream(dest)){if(out==null)throw new IOException("Could not open destination");byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)out.write(b,0,n);runOnUiThread(()->status.setText("Saved "+name));}catch(Exception e){runOnUiThread(()->status.setText("Download failed: "+e.getMessage()));}finally{pendingUrl=null;}},"cyberdex-smb-download").start();}}
-
+}
