@@ -20,6 +20,9 @@ public class MainActivity extends Activity {
     private NearbyDiscovery nearby;
     private LinearLayout peerList;
     private TextView discoveryStatus;
+    private NearbyDiscovery.Peer selectedPeer;
+    private int streamWidth=1280,streamFps=30,streamBitrate=1800000;
+    private static final int REQUEST_CAPTURE=510;
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private TextView txt(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));return t;}
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));d.setStroke(dp(1),stroke);return d;}
@@ -65,20 +68,22 @@ public class MainActivity extends Activity {
         }
         if(shown==0)target.addView(txt(onlyGames?"No games were identified by Android yet.":"No launchable apps found.",12,muted));
     }
-    private void streamPage(){title("NEARBY DEVICES","Screen sharing","Find CyberDEX receivers on this Wi-Fi network.");
-        LinearLayout c=card();c.addView(txt("LOCAL NETWORK DISCOVERY",11,cyan));gap(c,6);
-        discoveryStatus=txt("Searching for devices advertising the CyberDEX receiver service…",12,Color.WHITE);c.addView(discoveryStatus);gap(c,10);
+    private void streamPage(){title("NEARBY DEVICES","Screen sharing","Receiver and transmitter connected over local Wi-Fi or USB network.");
+        Button receiver=button("USE THIS DEVICE AS RECEIVER");content.addView(receiver);receiver.setOnClickListener(v->startActivity(new Intent(this,ReceiverActivity.class)));gap(content,10);
+        LinearLayout c=card();c.addView(txt("DEVICES FOUND AUTOMATICALLY",11,cyan));gap(c,6);
+        discoveryStatus=txt("Searching for CyberDEX receivers…",12,Color.WHITE);c.addView(discoveryStatus);gap(c,10);
         Button scan=button("SCAN AGAIN");c.addView(scan);gap(c,10);peerList=vertical();c.addView(peerList);
-        scan.setOnClickListener(v->{if(nearby!=null)nearby.stop();peerList.removeAllViews();discoveryStatus.setText("Searching on local Wi-Fi…");startDiscovery();});
+        scan.setOnClickListener(v->{selectedPeer=null;if(nearby!=null)nearby.stop();peerList.removeAllViews();discoveryStatus.setText("Searching…");startDiscovery();});
         LinearLayout q=card();q.addView(txt("STREAM QUALITY",11,cyan));gap(q,6);
-        RadioGroup rg=new RadioGroup(this);String[] modes={"Low latency • 480p / 30 FPS","Balanced • 720p / 30 FPS","High quality • 1080p / 60 FPS"};for(String mode:modes){RadioButton rb=new RadioButton(this);rb.setText(mode);rb.setTextColor(Color.WHITE);rg.addView(rb);}rg.check(rg.getChildAt(1).getId());q.addView(rg);
-        gap(content,10);content.addView(txt("Discovery uses Android mDNS/DNS-SD. A receiver must advertise _cyberdex._tcp on the same LAN. Video transport and receiver handshake are not yet wired to this peer list.",10,muted));
-        startDiscovery();
+        RadioGroup rg=new RadioGroup(this);String[] modes={"Low latency • 480p / 30 FPS","Balanced • 720p / 30 FPS","High quality • 1080p / 60 FPS"};
+        int[] widths={854,1280,1920},fps={30,30,60},rates={850000,1800000,4500000};
+        for(int i=0;i<modes.length;i++){final int ix=i;RadioButton rb=new RadioButton(this);rb.setText(modes[i]);rb.setTextColor(Color.WHITE);rg.addView(rb);if(i==1)rb.setChecked(true);rb.setOnClickListener(v->{streamWidth=widths[ix];streamFps=fps[ix];streamBitrate=rates[ix];});}
+        q.addView(rg);gap(content,10);content.addView(txt("Select a device. The receiver PIN is exchanged automatically on the local network; Android asks permission before capture.",10,muted));startDiscovery();
     }
     private void startDiscovery(){if(nearby!=null)nearby.stop();nearby=new NearbyDiscovery(this,new NearbyDiscovery.Listener(){
-        public void onPeers(java.util.List<NearbyDiscovery.Peer> peers){runOnUiThread(()->{if(peerList==null)return;peerList.removeAllViews();if(peers.isEmpty()){peerList.addView(txt("No compatible receiver found yet.",11,muted));}for(NearbyDiscovery.Peer p:peers){TextView row=txt("▣  "+p.name+"\\n"+p.host+":"+p.port,13,Color.WHITE);row.setPadding(dp(10),dp(9),dp(10),dp(9));row.setBackground(shape(Color.rgb(25,37,50),cyan));peerList.addView(row);gap(peerList,6);}discoveryStatus.setText(peers.size()+" nearby receiver(s) found");});}
+        public void onPeers(java.util.List<NearbyDiscovery.Peer> peers){runOnUiThread(()->{if(peerList==null)return;peerList.removeAllViews();if(peers.isEmpty())peerList.addView(txt("No receiver found. Open this page on the other device and tap Use this device as receiver.",11,muted));for(NearbyDiscovery.Peer p:peers){TextView row=txt("▣  "+p.name+"\n"+p.host,13,Color.WHITE);row.setPadding(dp(12),dp(12),dp(12),dp(12));row.setBackground(shape(Color.rgb(25,37,50),cyan));row.setOnClickListener(v->{selectedPeer=p;MediaProjectionManager manager=(MediaProjectionManager)getSystemService(MEDIA_PROJECTION_SERVICE);startActivityForResult(manager.createScreenCaptureIntent(),REQUEST_CAPTURE);});peerList.addView(row);gap(peerList,6);}discoveryStatus.setText(peers.size()+" receiver(s) found");});}
         public void onError(String message){runOnUiThread(()->{if(discoveryStatus!=null)discoveryStatus.setText(message);});}
-    });try{nearby.start();}catch(Exception e){discoveryStatus.setText("Wi-Fi discovery unavailable: "+e.getMessage());}}
+    });nearby.start();}
     @Override protected void onPause(){super.onPause();if(nearby!=null)nearby.stop();}
     @Override protected void onDestroy(){if(nearby!=null)nearby.stop();super.onDestroy();}
     private void linuxPage(){title("LINUX WORKSPACE","Debian ARM64","Install once. Start the Linux shell only when you need it.");
@@ -94,7 +99,10 @@ public class MainActivity extends Activity {
     @Override public boolean onKeyDown(int key,android.view.KeyEvent e){if(inputStatus!=null)inputStatus.setText("KEY DOWN: "+e.getKeyCode()+" / "+e.getDisplayLabel());return super.onKeyDown(key,e);}
     @Override public boolean onKeyUp(int key,android.view.KeyEvent e){if(inputStatus!=null)inputStatus.setText("KEY UP: "+e.getKeyCode());return super.onKeyUp(key,e);}
     private void filesPage(){title("STORAGE","File browser","Open internal, SD-card and USB folders."); LinearLayout c=card(); c.addView(txt("ANDROID STORAGE ACCESS",11,cyan)); gap(c,6); c.addView(txt("Use Android's secure folder picker to grant CyberDEX access to a folder on internal storage, SD card or USB storage.",12,Color.WHITE)); gap(content,10); Button b=button("CHOOSE STORAGE FOLDER"); content.addView(b); b.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION); startActivityForResult(i,410);}); gap(content,10); Button webdav=button("CONNECT TO WEBDAV STORAGE");content.addView(webdav);webdav.setOnClickListener(v->startActivity(new Intent(this,WebDavActivity.class))); gap(content,8);content.addView(txt("SMB shares are not integrated yet. WebDAV uses HTTPS, supports authenticated folder browsing and saves downloaded files through Android’s document picker.",10,muted));}
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data); if(request==410&&result==RESULT_OK&&data!=null){getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION); Toast.makeText(this,"Storage folder connected",Toast.LENGTH_LONG).show();}}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
+        if(request==410&&result==RESULT_OK&&data!=null){getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);Toast.makeText(this,"Storage folder connected",Toast.LENGTH_LONG).show();}
+        if(request==REQUEST_CAPTURE){if(result==RESULT_OK&&data!=null&&selectedPeer!=null){Intent service=new Intent(this,SenderService.class);service.putExtra(SenderService.EXTRA_RESULT_CODE,result);service.putExtra(SenderService.EXTRA_DATA,data);service.putExtra(SenderService.EXTRA_HOST,selectedPeer.host);service.putExtra(SenderService.EXTRA_PIN,selectedPeer.pin);service.putExtra(SenderService.EXTRA_MAX_WIDTH,streamWidth);service.putExtra(SenderService.EXTRA_FPS,streamFps);service.putExtra(SenderService.EXTRA_BITRATE,streamBitrate);if(android.os.Build.VERSION.SDK_INT>=26)startForegroundService(service);else startService(service);Toast.makeText(this,"Connecting to "+selectedPeer.name,Toast.LENGTH_LONG).show();}else Toast.makeText(this,"Screen capture cancelled",Toast.LENGTH_SHORT).show();selectedPeer=null;}
+    }
     private void settingsPage(){title("PERSONALIZE","Settings","Tune the launcher experience.");
         LinearLayout c=card();c.addView(txt("APPEARANCE",11,cyan));gap(c,7);c.addView(txt("SteamOS-inspired dark interface • adaptive layout • cyan accent",12,Color.WHITE));}
 }
