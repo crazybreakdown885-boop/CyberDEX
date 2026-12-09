@@ -1,29 +1,36 @@
-# cyberDEX 1.0.0 — Java rebuild
+# cyberDEX — Android gaming launcher
 
-A clean Java-native Android rebuild focused on low-latency screen mirroring.
+Native Android launcher and tools for ARM64 devices, with an on-demand Debian ARM64 userspace.
 
-## Architecture
-- Android runtime: Java, MediaProjection, MediaCodec H.264, SurfaceView.
-- Security: six-digit pairing PIN, PBKDF2-HMAC-SHA256 key derivation, HMAC proof, AES-256-GCM authenticated packets.
-- Local transport: TCP with TCP_NODELAY and a small framing protocol. Works over local Wi-Fi and over USB only when Android exposes a network interface such as RNDIS.
-- Receiver: dedicated immersive video surface, aspect-ratio-preserving fit, live decoded FPS and measured round-trip time.
-- Sender: foreground media-projection service, partial CPU wake lock while streaming, encoder worker and heartbeat worker.
+## Implemented modules
+- Launcher tabs for games, installed Android apps, screen sharing, Linux, controllers, storage and settings.
+- Wi-Fi receiver discovery using local UDP broadcast; receiver advertises a six-digit pairing PIN and listening port.
+- H.264 MediaProjection sender service, AES-GCM authenticated stream packets, heartbeat and immersive receiver surface.
+- Stream profiles for low-latency, balanced and high-quality capture.
+- Debian Bookworm ARM64 rootfs and PRoot installer, launched on demand.
+- Visual Debian package catalog for Chromium, XFCE/VNC components, developer tools and utilities.
+- code-server (VS Code in a browser) install/run actions and an in-app WebView shortcut.
+- Discord Web shortcut inside CyberDEX.
+- Draggable CPU/RAM overlay, with Android overlay permission.
+- Controller input device listing, axis diagnostics, vibration test and a saved dead-zone profile.
+- Android document-tree access for internal storage, SD card and USB storage; authenticated HTTPS WebDAV browsing and downloads.
 
-## Python tooling
-The Android application itself is Java. Python is used only for protocol tooling and automated checks; Python is not used to bypass Android's MediaProjection or foreground-service APIs.
+## Linux setup
+Install Debian from the Linux tab, open the app catalog, update apt, then install XFCE/VNC or code-server. The code-server page opens inside CyberDEX at `http://127.0.0.1:8080`. The XFCE setup installs the desktop packages and VNC server; the VNC server is restricted to localhost. A VNC viewer is still required to display that desktop; there is not yet an embedded VNC viewer or complete graphical Linux desktop shell inside the launcher.
 
-## Pairing
-1. Open Receiver on the display device.
-2. Copy an IP address shown by its network interfaces and note the six-digit PIN.
-3. On the sender, choose a profile, start screen capture, and enter the receiver IP/PIN.
-4. For USB, enable USB tethering/RNDIS on the device that exposes the network and use the IP shown for that interface.
+## Screen sharing
+Open the receiver on the display device. On the sending device, open Stream and select the discovered receiver. Android asks for MediaProjection permission. Discovery and the stream protocol are implemented in separate native modules. Local network broadcast must be permitted by the Wi-Fi network; guest networks and AP/client isolation can block discovery. USB networking works only when Android exposes a network interface such as RNDIS.
 
-## Important transport limits
-USB is not a universal direct Android-to-Android data channel. This implementation uses a USB network interface (RNDIS) when the ROM, cable, host/device roles, and tethering support it. It does not yet implement the originally discussed shared encrypted temporary-file/ring-buffer USB transport.
-TCP is reliable but can accumulate latency under packet loss. A future UDP/RTP transport with frame dropping and jitter control is needed for the lowest possible latency.
+## Controller and performance limitations
+The overlay reports Android CPU and RAM usage; it cannot reliably read the true FPS of arbitrary games without privileged/system access. The dead-zone slider applies to CyberDEX diagnostics only; it cannot rewrite raw input for every third-party game. LED control and universal remapping require controller-specific protocols and are not included.
 
-## Background limits
-The sender runs as a foreground media-projection service and holds a partial wake lock during the active session. Android, vendor battery management, force-stop, reboot, or revoked screen-capture permission can still stop it. No app can guarantee survival after a force-stop or device shutdown.
+## Not yet integrated
+- SMB/CIFS network shares (WebDAV is supported).
+- Embedded VNC viewer / fully integrated desktop Linux display.
+- Native ARM64 Discord desktop client (Discord Web shortcut is provided).
+- Universal controller LED control and game-wide dead-zone injection.
+- Reliable FPS capture for arbitrary Android games.
+- USB temporary-file/ring-buffer transport independent of a network interface.
 
-## Compatibility
-Minimum Android API 21. Hardware H.264 availability and performance depend on each device. Android 5 receiver compatibility still requires physical testing on the target device.
+## Build and release
+GitHub Actions runs protocol self-tests, builds the debug APK, and publishes an APK asset when a version tag beginning with `v` is pushed. CI compilation is not a substitute for physical device testing.
