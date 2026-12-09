@@ -8,8 +8,8 @@ android {
         applicationId = "com.cyberdex"
         minSdk = 21
         targetSdk = 28
-        versionCode = 13
-        versionName = "1.0.0-rebuild"
+        versionCode = 14
+        versionName = "0.2.0-launcher-shell"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
