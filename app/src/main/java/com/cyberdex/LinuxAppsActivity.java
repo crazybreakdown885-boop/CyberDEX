@@ -19,12 +19,12 @@ public final class LinuxAppsActivity extends Activity {
         add(list,"UPDATE PACKAGE LIST","apt update");
         add(list,"ESSENTIAL TOOLS • htop, git, nano, Python","apt install -y htop git nano python3 python3-pip");
         add(list,"WEB BROWSER • Chromium","apt install -y chromium");
-        add(list,"LIGHT DESKTOP • XFCE + VNC SERVER","apt install -y xfce4 xfce4-terminal dbus-x11 tigervnc-standalone-server");
+        add(list,"LIGHT DESKTOP • LXDE + VNC SERVER","apt install -y lxde-core lxterminal dbus-x11 tigervnc-standalone-server");
         add(list,"DEVELOPER TOOLS • compiler, make, cmake","apt install -y build-essential cmake nodejs npm");
         add(list,"INSTALL VS CODE WEB IDE","npm install -g code-server");
         add(list,"START VS CODE WEB IDE • localhost:8080","nohup code-server --bind-addr 127.0.0.1:8080 --auth none >/tmp/cdx-code-server.log 2>&1 &");
-        add(list,"CONFIGURE XFCE STARTUP","mkdir -p ~/.vnc && echo startxfce4 > ~/.vnc/xstartup && chmod +x ~/.vnc/xstartup");
-        add(list,"START XFCE DESKTOP • VNC localhost:5901","vncserver :1 -localhost yes -SecurityTypes None -geometry 1280x720 -depth 16");
+        add(list,"CONFIGURE XFCE STARTUP","mkdir -p ~/.vnc && echo startlxde > ~/.vnc/xstartup && chmod +x ~/.vnc/xstartup");
+        add(list,"START XFCE DESKTOP • VNC localhost:5901","vncserver :1 -localhost yes -SecurityTypes None -geometry 854x480 -depth 16");
         add(list,"STOP XFCE DESKTOP","vncserver -kill :1");
         add(list,"INSTALL IN-APP LINUX DESKTOP VIEWER","apt install -y novnc websockify");
         add(list,"START IN-APP DESKTOP VIEWER • localhost:6080","nohup websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5901 >/tmp/cdx-websockify.log 2>&1 &");
