@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private void gap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);buildShell();showPage("HOME");}
-    private boolean wide(){return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE || getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density>=650;}
+    private boolean wide(){return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE || getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density>=360;}
     private void buildShell(){
         LinearLayout root=vertical();
         GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(4,34,38),Color.rgb(7,15,25),Color.rgb(25,8,34),Color.rgb(3,7,13)});
@@ -43,9 +43,23 @@ public class MainActivity extends Activity {
         HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.setHorizontalScrollBarEnabled(false);nav=new LinearLayout(this);nav.setPadding(dp(12),dp(5),dp(12),dp(10));hsv.addView(nav);root.addView(hsv);
         View line=new View(this);line.setBackgroundColor(Color.argb(55,170,220,225));root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
         ScrollView scroll=new ScrollView(this);content=vertical();content.setPadding(dp(20),dp(16),dp(20),dp(24));scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        setContentView(root);showPage("HOME");
+        setContentView(root);
     }
-    private void showPage(String p){page=p;nav.removeAllViews();String[] tabs={"HOME","APPS","STREAM","LINUX","CONTROLS","FILES","SETTINGS"};for(String tab:tabs){LinearLayout item=vertical();TextView b=txt(tab.equals(p)?tab+"  ●":tab,11,tab.equals(p)?Color.WHITE:Color.rgb(158,177,188));b.setTypeface(Typeface.create("sans-serif",tab.equals(p)?Typeface.BOLD:Typeface.NORMAL));b.setPadding(dp(15),dp(11),dp(15),dp(11));if(tab.equals(p))b.setBackground(shape(Color.argb(65,30,190,170),Color.argb(170,45,210,190)));b.setOnClickListener(v->showPage(tab));nav.addView(b);gap(nav,0);}content.removeAllViews();
+    private void showPage(String p){
+        page=p;nav.removeAllViews();
+        String[] tabs={"HOME","APPS","STREAM","LINUX","CONTROLS","FILES","SETTINGS"};
+        for(String tab:tabs){
+            LinearLayout item=vertical();
+            TextView b=txt(tab,11,tab.equals(p)?Color.WHITE:Color.rgb(145,165,177));
+            b.setTypeface(Typeface.create("sans-serif",tab.equals(p)?Typeface.BOLD:Typeface.NORMAL));
+            b.setGravity(Gravity.CENTER);b.setPadding(dp(13),dp(10),dp(13),dp(9));
+            item.addView(b);
+            View indicator=new View(this);
+            indicator.setBackgroundColor(tab.equals(p)?cyan:Color.TRANSPARENT);
+            item.addView(indicator,new LinearLayout.LayoutParams(-1,dp(2)));
+            item.setOnClickListener(v->showPage(tab));nav.addView(item);
+        }
+        content.removeAllViews();
         switch(p){case "HOME":home();break;case "APPS":listLaunchables(false);break;case "STREAM":streamPage();break;case "LINUX":linuxPage();break;case "CONTROLS":controlsPage();break;case "FILES":filesPage();break;default:settingsPage();}
     }
     private void title(String eyebrow,String heading,String desc){content.addView(txt(eyebrow,10,cyan));gap(content,5);TextView h=txt(heading,27,Color.WHITE);h.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));content.addView(h);gap(content,4);content.addView(txt(desc,12,muted));gap(content,18);}
@@ -53,7 +67,7 @@ public class MainActivity extends Activity {
     private LinearLayout tileGrid(){LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);return grid;}
     private void addTile(LinearLayout grid,View tile,int index){LinearLayout row;if(index%2==0){row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);grid.addView(row);grid.setTag(row);}else{row=(LinearLayout)grid.getTag();}LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(tile,lp);}
     private void home(){
-        title("WELCOME BACK","Your gaming space","Your library, apps and connected devices.");
+        title("CYBERDEX  /  GAME MODE","Your gaming space","Your library, apps and connected devices.");
         android.app.ActivityManager.MemoryInfo mi=new android.app.ActivityManager.MemoryInfo();((android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
         LinearLayout stats=card();stats.setOrientation(LinearLayout.HORIZONTAL);stats.addView(txt(String.format(java.util.Locale.US,"%.1f GB RAM FREE",mi.availMem/1073741824.0),12,cyan),new LinearLayout.LayoutParams(0,-2,1));stats.addView(txt(mi.lowMemory?"LOW MEMORY":"SYSTEM READY",10,Color.rgb(105,226,180)));gap(content,14);
         content.addView(txt("QUICK ACCESS",12,Color.WHITE));gap(content,6);
@@ -61,7 +75,7 @@ public class MainActivity extends Activity {
         addQuickTile(first,"🐧","LINUX DESKTOP","Debian on demand","LINUX");addQuickTile(first,"⌁","SCREEN SHARE","Nearby devices","STREAM");
         LinearLayout second=new LinearLayout(this);second.setOrientation(LinearLayout.HORIZONTAL);shortcuts.addView(second);
         addQuickTile(second,"⌘","CONTROLLER LAB","Gamepad settings","CONTROLS");addQuickTile(second,"▤","NETWORK FILES","Wi-Fi storage","FILES");
-        gap(content,18);content.addView(txt("YOUR GAMES",15,Color.WHITE));gap(content,8);listAppsInto(content,true);
+        gap(content,18);LinearLayout gameHeading=new LinearLayout(this);gameHeading.setGravity(Gravity.CENTER_VERTICAL);gameHeading.addView(txt("YOUR GAMES",15,Color.WHITE),new LinearLayout.LayoutParams(0,-2,1));gameHeading.addView(txt("LIBRARY  ↗",9,cyan));content.addView(gameHeading);gap(content,8);listAppsInto(content,true);
     }
     private void addQuickTile(LinearLayout row,String icon,String name,String desc,String target){LinearLayout c=vertical();c.setPadding(dp(15),dp(14),dp(12),dp(14));c.setBackground(shape(Color.argb(185,11,39,48),Color.argb(95,91,177,183)));TextView glyph=txt(icon,23,cyan);c.addView(glyph);gap(c,7);c.addView(txt(name,12,Color.WHITE));c.addView(txt(desc,10,muted));c.setOnClickListener(v->showPage(target));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));row.addView(c,lp);}
     
@@ -73,7 +87,7 @@ public class MainActivity extends Activity {
     private void listAppsInto(LinearLayout target,boolean onlyGames){
         ArrayList<ResolveInfo> list=new ArrayList<>(launchables());Collections.sort(list,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));
         int shown=0;LinearLayout row=null;boolean two=wide();
-        for(ResolveInfo r:list){ActivityInfo ai=r.activityInfo;boolean game=ai.applicationInfo.category==ApplicationInfo.CATEGORY_GAME;if(onlyGames&&!game)continue;
+        for(ResolveInfo r:list){ActivityInfo ai=r.activityInfo;boolean game=ai.applicationInfo.category==ApplicationInfo.CATEGORY_GAME || (android.os.Build.VERSION.SDK_INT>=26 && (ai.applicationInfo.flags&ApplicationInfo.FLAG_IS_GAME)!=0);if(onlyGames&&!game)continue;
             LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(13),dp(13),dp(10),dp(13));
             GradientDrawable gd=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.argb(205,10,58,59),Color.argb(220,18,27,42),Color.argb(205,42,17,48)});gd.setCornerRadius(dp(20));gd.setStroke(dp(1),Color.argb(90,125,170,180));tile.setBackground(gd);
             ImageView icon=new ImageView(this);icon.setImageDrawable(r.loadIcon(getPackageManager()));tile.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
