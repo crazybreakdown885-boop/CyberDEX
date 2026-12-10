@@ -105,9 +105,9 @@ public class MainActivity extends Activity {
     private void renderAppGrid(String filter){
         if(content==null)return;content.removeAllViews();
         if(!wideUI()){
-            HorizontalScrollView cats=new HorizontalScrollView(this);cats.setHorizontalScrollBarEnabled(false);LinearLayout catRow=new LinearLayout(this);catRow.setGravity(Gravity.CENTER_VERTICAL);
+            HorizontalScrollView categoriesScroll=new HorizontalScrollView(this);categoriesScroll.setHorizontalScrollBarEnabled(false);LinearLayout catRow=new LinearLayout(this);catRow.setGravity(Gravity.CENTER_VERTICAL);
             String[] cats={"All","Accessories","Games","Graphics","Internet","Office","Programming","Sound & Video","System Tools","Other"};
-            for(String c:cats){TextView item=txt(c,10,c.equals(appCategory)?Color.WHITE:Color.rgb(145,151,163));item.setPadding(dp(9),dp(7),dp(9),dp(7));if(c.equals(appCategory))item.setBackground(shape(Color.rgb(38,41,50),Color.rgb(80,85,98)));item.setOnClickListener(v->{appCategory=c;renderAppGrid(appSearch==null?"":appSearch.getText().toString());});catRow.addView(item);}cats.addView(catRow);content.addView(cats);gap(content,8);
+            for(String c:cats){TextView item=txt(c,10,c.equals(appCategory)?Color.WHITE:Color.rgb(145,151,163));item.setPadding(dp(9),dp(7),dp(9),dp(7));if(c.equals(appCategory))item.setBackground(shape(Color.rgb(38,41,50),Color.rgb(80,85,98)));item.setOnClickListener(v->{appCategory=c;renderAppGrid(appSearch==null?"":appSearch.getText().toString());});catRow.addView(item);}categoriesScroll.addView(catRow);content.addView(categoriesScroll);gap(content,8);
         }else renderCategories();
         if(!applicationsTab){return;}
         ArrayList<ResolveInfo> list=new ArrayList<>(launchables());Collections.sort(list,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));
