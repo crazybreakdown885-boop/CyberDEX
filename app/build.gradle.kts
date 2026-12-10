@@ -14,7 +14,7 @@ android {
         applicationId = "com.cyberdex"
         minSdk = 21
         targetSdk = 28
-        versionCode = 17
+        versionCode = 18
         versionName = "0.12.0"
     }
     compileOptions {
