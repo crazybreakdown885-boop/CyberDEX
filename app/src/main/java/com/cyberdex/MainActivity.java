@@ -17,7 +17,7 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     private final int bg=Color.rgb(7,10,16), panel=Color.rgb(17,24,35), cyan=Color.rgb(72,220,255), muted=Color.rgb(148,163,184);
-    private LinearLayout content, nav;
+    private LinearLayout content, nav, categoryPanel, dock, toolbar;\n    private EditText appSearch;\n    private String appCategory="All";\n    private boolean applicationsTab=true;
     private String page="HOME";
     private TextView inputStatus;
     private NearbyDiscovery nearby;
@@ -31,36 +31,96 @@ public class MainActivity extends Activity {
     private GradientDrawable shape(int color,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(16));d.setStroke(dp(1),stroke);return d;}
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private void gap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);buildShell();showPage("HOME");}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(Color.rgb(4,5,8));getWindow().setNavigationBarColor(Color.rgb(4,5,8));buildShell();showPage("APPS");}
     private boolean wide(){return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE || getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density>=360;}
+    private boolean wideUI(){return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE || getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density>=650;}
     private void buildShell(){
-        LinearLayout root=vertical();
-        GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(4,34,38),Color.rgb(7,15,25),Color.rgb(25,8,34),Color.rgb(3,7,13)});
-        root.setBackground(backdrop);
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(22),dp(15),dp(22),dp(10));
-        LinearLayout brand=vertical();TextView logo=txt("cyberDEX",27,Color.WHITE);logo.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));brand.addView(logo);brand.addView(txt("GAMING HUB  •  PLAY / DISCOVER / CONNECT",9,cyan));header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        TextView status=txt("● ONLINE",10,Color.rgb(93,235,190));status.setPadding(dp(10),dp(7),dp(10),dp(7));status.setBackground(shape(Color.argb(48,75,220,190),Color.argb(90,75,220,190)));header.addView(status);root.addView(header);
-        HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.setHorizontalScrollBarEnabled(false);nav=new LinearLayout(this);nav.setPadding(dp(12),dp(5),dp(12),dp(10));hsv.addView(nav);root.addView(hsv);
-        View line=new View(this);line.setBackgroundColor(Color.argb(55,170,220,225));root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
-        ScrollView scroll=new ScrollView(this);content=vertical();content.setPadding(dp(20),dp(16),dp(20),dp(24));scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        setContentView(root);
+        LinearLayout root=vertical();root.setBackgroundColor(Color.rgb(4,5,8));
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(12),0,dp(14),0);top.setBackgroundColor(Color.rgb(7,8,12));
+        TextView activities=txt("Activities",13,Color.WHITE);activities.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));activities.setPadding(0,dp(9),0,dp(7));top.addView(activities,new LinearLayout.LayoutParams(0,dp(40),1));
+        TextView clock=txt(new java.text.SimpleDateFormat("EEE HH:mm",java.util.Locale.getDefault()).format(new java.util.Date()),12,Color.rgb(220,224,232));clock.setGravity(Gravity.CENTER);top.addView(clock,new LinearLayout.LayoutParams(0,dp(40),1));
+        TextView desktop=txt("◉   ♙   ▣  SteamOS Desktop",11,Color.rgb(220,224,232));desktop.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);top.addView(desktop,new LinearLayout.LayoutParams(0,dp(40),1));
+        root.addView(top);
+        View topLine=new View(this);topLine.setBackgroundColor(Color.rgb(38,40,48));root.addView(topLine,new LinearLayout.LayoutParams(-1,dp(1)));
+        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.HORIZONTAL);body.setBackgroundColor(Color.rgb(5,6,9));
+        dock=vertical();dock.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);dock.setPadding(0,dp(14),0,0);dock.setBackgroundColor(Color.rgb(8,9,13));body.addView(dock,new LinearLayout.LayoutParams(dp(58),-1));
+        addDock("◈","HOME");addDock("🐧","LINUX");addDock("⌁","STREAM");addDock("✣","CONTROLS");addDock("▤","FILES");addDock("⚙","SETTINGS");
+        LinearLayout main=vertical();main.setBackgroundColor(Color.rgb(5,6,9));body.addView(main,new LinearLayout.LayoutParams(0,-1,1));
+        toolbar=new LinearLayout(this);toolbar.setGravity(Gravity.CENTER_VERTICAL);toolbar.setPadding(dp(12),dp(9),dp(14),dp(8));main.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);content=vertical();content.setPadding(dp(10),dp(7),dp(10),dp(20));scroll.addView(content);main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        categoryPanel=vertical();categoryPanel.setPadding(dp(8),dp(20),dp(8),dp(8));categoryPanel.setBackgroundColor(Color.rgb(7,8,12));
+        if(wideUI()){body.addView(categoryPanel,new LinearLayout.LayoutParams(dp(132),-1));}
+        root.addView(body,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+    }
+    private void addDock(String glyph,String target){
+        LinearLayout item=vertical();item.setGravity(Gravity.CENTER);item.setPadding(0,dp(8),0,dp(8));
+        TextView icon=txt(glyph,23,Color.rgb(210,216,226));icon.setGravity(Gravity.CENTER);item.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        item.setOnClickListener(v->showPage(target));dock.addView(item,new LinearLayout.LayoutParams(-1,-2));
+    }
+    private TextView tabView(String label,boolean selected){
+        TextView t=txt(label,12,selected?Color.WHITE:Color.rgb(155,160,170));t.setGravity(Gravity.CENTER);t.setPadding(dp(9),dp(8),dp(9),dp(7));
+        if(selected){t.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));t.setBackground(shape(Color.rgb(205,207,214),Color.rgb(205,207,214)));t.setTextColor(Color.rgb(15,16,20));}
+        return t;
     }
     private void showPage(String p){
-        page=p;nav.removeAllViews();
-        String[] tabs={"HOME","APPS","STREAM","LINUX","CONTROLS","FILES","SETTINGS"};
-        for(String tab:tabs){
-            LinearLayout item=vertical();
-            TextView b=txt(tab,11,tab.equals(p)?Color.WHITE:Color.rgb(145,165,177));
-            b.setTypeface(Typeface.create("sans-serif",tab.equals(p)?Typeface.BOLD:Typeface.NORMAL));
-            b.setGravity(Gravity.CENTER);b.setPadding(dp(13),dp(10),dp(13),dp(9));
-            item.addView(b);
-            View indicator=new View(this);
-            indicator.setBackgroundColor(tab.equals(p)?cyan:Color.TRANSPARENT);
-            item.addView(indicator,new LinearLayout.LayoutParams(-1,dp(2)));
-            item.setOnClickListener(v->showPage(tab));nav.addView(item);
-        }
+        page=p;
+        if(p.equals("HOME")||p.equals("APPS")){applicationsTab=p.equals("APPS");buildAppToolbar();renderAppBrowser();return;}
+        toolbar.removeAllViews();TextView label=txt(p,12,Color.WHITE);label.setTypeface(Typeface.DEFAULT_BOLD);toolbar.addView(label);
+        categoryPanel.setVisibility(View.GONE);
         content.removeAllViews();
-        switch(p){case "HOME":home();break;case "APPS":listLaunchables(false);break;case "STREAM":streamPage();break;case "LINUX":linuxPage();break;case "CONTROLS":controlsPage();break;case "FILES":filesPage();break;default:settingsPage();}
+        switch(p){case "STREAM":streamPage();break;case "LINUX":linuxPage();break;case "CONTROLS":controlsPage();break;case "FILES":filesPage();break;default:settingsPage();}
+    }
+    private void buildAppToolbar(){
+        toolbar.removeAllViews();categoryPanel.setVisibility(wideUI()?View.VISIBLE:View.GONE);
+        TextView windows=tabView("Windows",!applicationsTab);TextView apps=tabView("Applications",applicationsTab);
+        windows.setOnClickListener(v->{applicationsTab=false;buildAppToolbar();renderAppBrowser();});
+        apps.setOnClickListener(v->{applicationsTab=true;buildAppToolbar();renderAppBrowser();});
+        toolbar.addView(windows);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-2,-2);ap.leftMargin=dp(6);toolbar.addView(apps,ap);
+        appSearch=new EditText(this);appSearch.setSingleLine(true);appSearch.setTextSize(12);appSearch.setTextColor(Color.WHITE);appSearch.setHintTextColor(Color.rgb(125,132,145));appSearch.setHint("Type to search…");appSearch.setPadding(dp(12),0,dp(10),0);appSearch.setBackground(shape(Color.rgb(17,19,25),Color.rgb(49,53,64)));
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(38),1);sp.leftMargin=dp(14);toolbar.addView(appSearch,sp);
+        appSearch.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){if(applicationsTab)renderAppGrid(s.toString());}public void afterTextChanged(android.text.Editable e){}});
+    }
+    private String categoryFor(ResolveInfo r){
+        ApplicationInfo a=r.activityInfo.applicationInfo;String n=(String.valueOf(r.loadLabel(getPackageManager()))+" "+a.packageName).toLowerCase(java.util.Locale.ROOT);
+        if(a.category==ApplicationInfo.CATEGORY_GAME || (android.os.Build.VERSION.SDK_INT>=26&&(a.flags&ApplicationInfo.FLAG_IS_GAME)!=0))return "Games";
+        if(has(n,"code","studio","termux","terminal","developer","github","ide"))return "Programming";
+        if(has(n,"chrome","browser","firefox","discord","telegram","whatsapp","internet","web","edge"))return "Internet";
+        if(has(n,"music","audio","video","youtube","vlc","camera","gallery","sound"))return "Sound & Video";
+        if(has(n,"photo","image","paint","editor","draw","art"))return "Graphics";
+        if(has(n,"docs","word","excel","office","writer","sheets","pdf"))return "Office";
+        if(has(n,"calculator","clock","calendar","contacts","notes","recorder"))return "Accessories";
+        if(has(n,"settings","files","manager","backup","system","storage"))return "System Tools";
+        return "Other";
+    }
+    private boolean has(String value,String... terms){for(String term:terms)if(value.contains(term))return true;return false;}
+    private void renderAppBrowser(){content.removeAllViews();if(!applicationsTab){content.addView(txt("Windows",19,Color.WHITE));gap(content,12);content.addView(txt("Android manages application windows separately. Open an installed application from the Applications view; it will appear in the system overview.",12,Color.rgb(155,160,170)));gap(content,12);Button b=button("OPEN APPLICATIONS");content.addView(b);b.setOnClickListener(v->{applicationsTab=true;buildAppToolbar();renderAppBrowser();});categoryPanel.setVisibility(View.GONE);return;}renderAppGrid(appSearch==null?"":appSearch.getText().toString());}
+    private void renderCategories(){
+        categoryPanel.removeAllViews();String[] categories={"All","Accessories","Games","Graphics","Internet","Office","Programming","Sound & Video","System Tools","Universal Access","Other"};
+        TextView heading=txt("CATEGORIES",9,Color.rgb(125,132,145));heading.setPadding(dp(8),dp(2),0,dp(12));categoryPanel.addView(heading);
+        for(String category:categories){TextView item=txt(category,11,category.equals(appCategory)?Color.WHITE:Color.rgb(170,175,185));item.setPadding(dp(8),dp(9),dp(4),dp(9));if(category.equals(appCategory))item.setBackground(shape(Color.rgb(27,30,38),Color.rgb(54,58,69)));item.setOnClickListener(v->{appCategory=category;renderAppGrid(appSearch==null?"":appSearch.getText().toString());renderCategories();});categoryPanel.addView(item);}
+    }
+    private void renderAppGrid(String filter){
+        if(content==null)return;content.removeAllViews();
+        if(!wideUI()){
+            HorizontalScrollView cats=new HorizontalScrollView(this);cats.setHorizontalScrollBarEnabled(false);LinearLayout catRow=new LinearLayout(this);catRow.setGravity(Gravity.CENTER_VERTICAL);
+            String[] cats={"All","Accessories","Games","Graphics","Internet","Office","Programming","Sound & Video","System Tools","Other"};
+            for(String c:cats){TextView item=txt(c,10,c.equals(appCategory)?Color.WHITE:Color.rgb(145,151,163));item.setPadding(dp(9),dp(7),dp(9),dp(7));if(c.equals(appCategory))item.setBackground(shape(Color.rgb(38,41,50),Color.rgb(80,85,98)));item.setOnClickListener(v->{appCategory=c;renderAppGrid(appSearch==null?"":appSearch.getText().toString());});catRow.addView(item);}cats.addView(catRow);content.addView(cats);gap(content,8);
+        }else renderCategories();
+        if(!applicationsTab){return;}
+        ArrayList<ResolveInfo> list=new ArrayList<>(launchables());Collections.sort(list,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));
+        ArrayList<ResolveInfo> visible=new ArrayList<>();String q=filter==null?"":filter.trim().toLowerCase(java.util.Locale.ROOT);
+        for(ResolveInfo r:list){String label=String.valueOf(r.loadLabel(getPackageManager()));if(!q.isEmpty()&&!label.toLowerCase(java.util.Locale.ROOT).contains(q))continue;String category=categoryFor(r);if(!appCategory.equals("All")&&!appCategory.equals(category))continue;visible.add(r);}
+        int width=(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);int cols=Math.max(3,Math.min(8,(width-(wideUI()?220:72))/104));int rows=(visible.size()+cols-1)/cols;int index=0;
+        for(int ri=0;ri<rows;ri++){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.TOP);row.setOrientation(LinearLayout.HORIZONTAL);content.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            for(int ci=0;ci<cols;ci++){if(index>=visible.size())break;ResolveInfo info=visible.get(index++);ActivityInfo ai=info.activityInfo;
+                LinearLayout tile=vertical();tile.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);tile.setPadding(dp(3),dp(8),dp(3),dp(10));
+                ImageView icon=new ImageView(this);icon.setImageDrawable(info.loadIcon(getPackageManager()));icon.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(52),dp(52));ip.gravity=Gravity.CENTER_HORIZONTAL;tile.addView(icon,ip);
+                TextView name=txt(String.valueOf(info.loadLabel(getPackageManager())),10,Color.rgb(232,234,239));name.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);name.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(5);tile.addView(name,np);
+                tile.setOnClickListener(v->{Intent launch=getPackageManager().getLaunchIntentForPackage(ai.packageName);if(launch!=null)try{startActivity(launch);}catch(Exception e){Toast.makeText(this,"Could not launch app",Toast.LENGTH_SHORT).show();}});
+                LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(tile,tp);
+            }
+        }
+        if(visible.isEmpty()){TextView empty=txt(q.isEmpty()?"No applications in this category.":"No matching applications.",12,Color.rgb(145,151,163));empty.setPadding(dp(8),dp(15),dp(8),dp(15));content.addView(empty);}
     }
     private void title(String eyebrow,String heading,String desc){content.addView(txt(eyebrow,10,cyan));gap(content,5);TextView h=txt(heading,27,Color.WHITE);h.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));content.addView(h);gap(content,4);content.addView(txt(desc,12,muted));gap(content,18);}
     private LinearLayout card(){LinearLayout c=vertical();c.setPadding(dp(16),dp(15),dp(16),dp(15));GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.argb(210,12,66,65),Color.argb(218,16,27,43),Color.argb(210,42,17,52)});d.setCornerRadius(dp(22));d.setStroke(dp(1),Color.argb(90,145,195,200));c.setBackground(d);content.addView(c);return c;}
