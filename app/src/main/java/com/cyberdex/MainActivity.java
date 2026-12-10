@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
     }
     private String categoryFor(ResolveInfo r){
         ApplicationInfo a=r.activityInfo.applicationInfo;String n=(String.valueOf(r.loadLabel(getPackageManager()))+" "+a.packageName).toLowerCase(java.util.Locale.ROOT);
-        if(a.category==ApplicationInfo.CATEGORY_GAME || (android.os.Build.VERSION.SDK_INT>=26&&(a.flags&ApplicationInfo.FLAG_IS_GAME)!=0))return "Games";
+        if(android.os.Build.VERSION.SDK_INT>=26&&(a.category==ApplicationInfo.CATEGORY_GAME||(a.flags&ApplicationInfo.FLAG_IS_GAME)!=0))return "Games";
         if(has(n,"code","studio","termux","terminal","developer","github","ide"))return "Programming";
         if(has(n,"chrome","browser","firefox","discord","telegram","whatsapp","internet","web","edge"))return "Internet";
         if(has(n,"music","audio","video","youtube","vlc","camera","gallery","sound"))return "Sound & Video";
@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
     private void listAppsInto(LinearLayout target,boolean onlyGames,String filter){
         ArrayList<ResolveInfo> list=new ArrayList<>(launchables());Collections.sort(list,(a,b)->String.valueOf(a.loadLabel(getPackageManager())).compareToIgnoreCase(String.valueOf(b.loadLabel(getPackageManager()))));
         int shown=0;LinearLayout row=null;boolean two=wide();
-        for(ResolveInfo r:list){ActivityInfo ai=r.activityInfo;String appLabel=String.valueOf(r.loadLabel(getPackageManager()));if(filter.length()>0&&!appLabel.toLowerCase(java.util.Locale.ROOT).contains(filter.toLowerCase(java.util.Locale.ROOT)))continue;boolean game=ai.applicationInfo.category==ApplicationInfo.CATEGORY_GAME || (android.os.Build.VERSION.SDK_INT>=26 && (ai.applicationInfo.flags&ApplicationInfo.FLAG_IS_GAME)!=0);if(onlyGames&&!game)continue;
+        for(ResolveInfo r:list){ActivityInfo ai=r.activityInfo;String appLabel=String.valueOf(r.loadLabel(getPackageManager()));if(filter.length()>0&&!appLabel.toLowerCase(java.util.Locale.ROOT).contains(filter.toLowerCase(java.util.Locale.ROOT)))continue;boolean game=android.os.Build.VERSION.SDK_INT>=26 && (ai.applicationInfo.category==ApplicationInfo.CATEGORY_GAME || (ai.applicationInfo.flags&ApplicationInfo.FLAG_IS_GAME)!=0);if(onlyGames&&!game)continue;
             LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(13),dp(13),dp(10),dp(13));
             GradientDrawable gd=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.argb(205,10,58,59),Color.argb(220,18,27,42),Color.argb(205,42,17,48)});gd.setCornerRadius(dp(20));gd.setStroke(dp(1),Color.argb(90,125,170,180));tile.setBackground(gd);
             ImageView icon=new ImageView(this);icon.setImageDrawable(r.loadIcon(getPackageManager()));tile.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
