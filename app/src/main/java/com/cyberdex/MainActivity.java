@@ -17,7 +17,10 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     private final int bg=Color.rgb(7,10,16), panel=Color.rgb(17,24,35), cyan=Color.rgb(72,220,255), muted=Color.rgb(148,163,184);
-    private LinearLayout content, nav, categoryPanel, dock, toolbar;\n    private EditText appSearch;\n    private String appCategory="All";\n    private boolean applicationsTab=true;
+    private LinearLayout content, nav, categoryPanel, dock, toolbar;
+    private EditText appSearch;
+    private String appCategory="All";
+    private boolean applicationsTab=true;
     private String page="HOME";
     private TextView inputStatus;
     private NearbyDiscovery nearby;
